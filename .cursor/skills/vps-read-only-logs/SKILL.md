@@ -1,16 +1,15 @@
 ---
-name: hostinger-read-only-logs
+name: vps-read-only-logs
 description: >-
-  Reads Docker logs on the Hostinger VPS over a read-only SSH user, summarizes
-  them with the log-summarizer subagent, and writes an investigation markdown
-  with Grok. Use when the user asks to read production logs, VPS logs,
-  Hostinger logs, Kamal container logs, or to explain a production error from
-  docker logs.
+  Reads Docker logs on a VPS over a read-only SSH user, summarizes them with
+  the log-summarizer subagent, and writes an investigation markdown with Grok.
+  Use when the user asks to read production logs, VPS or server logs,
+  container logs, or to explain a production error from docker logs.
 metadata:
-  argument-hint: "[app] [web|jobs|proxy|redis|evolution-api] [symptom]"
+  argument-hint: "[app] [web|jobs|proxy|redis|...] [symptom]"
 ---
 
-# Hostinger SSH logs
+# VPS read-only logs
 
 You are the orchestrator. You fetch logs. You do not summarize them and you do not write the investigation note.
 
@@ -59,15 +58,15 @@ If SSH says the key is locked or `Permission denied (publickey)`, stop and tell 
 
 ## Fetch
 
-1. Run `docker ps` and pick the container for the user's app and role. Default service name from `config/deploy.yml` (`service:`) in the open workspace; default role `web`.
-2. Names include a deploy sha. Match prefixes like `<service>-web-`, `<service>-worker-` / `jobs-`, `kamal-proxy`, and accessory containers named in deploy config.
+1. Run `docker ps` and pick the container for the user's app and role. Take the default service name from the project's deploy config (see `AGENTS.md`); default role `web`.
+2. Names may include a deploy sha or suffix. Match prefixes like `<service>-web-`, `<service>-worker-` / `jobs-`, the reverse proxy container, and accessory containers named in the deploy config.
 3. Pull a bounded excerpt, default 400 lines:
 
 ```bash
 "${LOGS_SSH[@]}" "docker logs --tail 400 --timestamps CONTAINER"
 ```
 
-4. Save stdout and stderr to `/tmp/hostinger-read-only-logs/<utc-timestamp>-<container>.log`. Do not commit this file. Do not paste the raw log into the chat.
+4. Save stdout and stderr to `/tmp/vps-read-only-logs/<utc-timestamp>-<container>.log`. Do not commit this file. Do not paste the raw log into the chat.
 
 ## log-summarizer, then Grok
 

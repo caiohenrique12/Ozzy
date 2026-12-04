@@ -28,8 +28,8 @@ containers, and never commits the excerpts or the note.
 
 | Source | Local (default) | Production |
 |--------|-----------------|------------|
-| Rails | `log/development.log` in `web` | `docker logs` on `<kamal-service>-web-*` |
-| Sidekiq | Foreman `jobs:` stream from `docker compose logs web` | `docker logs` on `<kamal-service>-jobs-*` or worker container |
+| Rails | `log/development.log` in `web` | `docker logs` on `<service>-web-*` |
+| Sidekiq | Foreman `jobs:` stream from `docker compose logs web` | `docker logs` on `<service>-jobs-*` or worker container |
 
 Local dev may run Sidekiq inside `web` via the project's `Procfile.dev` (`jobs:`); check it first. There is no separate Sidekiq log file; use compose logs filtered to the jobs process (lines containing `jobs.` or `Sidekiq`).
 
@@ -64,9 +64,9 @@ If the filter yields almost nothing, widen once: drop the `rg` filter and keep t
 
 ## Production fetch
 
-Reuse the SSH identity and constraints from [hostinger-read-only-logs](../hostinger-read-only-logs/SKILL.md): source `.env` the same way, stop if `LOGS_SSH_TARGET` or `LOGS_SSH_KEY` is unset, and use only `docker ps` and `docker logs` on that host.
+Reuse the SSH identity and constraints from [vps-read-only-logs](../vps-read-only-logs/SKILL.md): source `.env` the same way, stop if `LOGS_SSH_TARGET` or `LOGS_SSH_KEY` is unset, and use only `docker ps` and `docker logs` on that host.
 
-1. Read Kamal service name from `config/deploy.yml` (`service:`). List containers and match `<service>-web-*` / worker prefixes (sha suffix changes per deploy).
+1. Read the service name from the project's deploy config (see `AGENTS.md`). List containers and match `<service>-web-*` / worker prefixes (sha suffix changes per deploy).
 2. Pull bounded excerpts into `tmp/audit-logs/${UTC}-rails-production.log` and `tmp/audit-logs/${UTC}-sidekiq-production.log` with `docker logs --tail 400 --timestamps CONTAINER`.
 3. Do not commit files under `tmp/audit-logs/` (confirm `tmp/` is in the project's `.gitignore`).
 
