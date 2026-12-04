@@ -2,7 +2,7 @@
 name: implement
 description: >-
   Ships a GitHub issue end to end: issue-plan gate → rules → branch → TDD via
-  the rails-implementer subagent → parallel review + UI verification →
+  the implementer subagent → parallel review + UI verification →
   one fix round → CI-gated PR. Project-agnostic (reads AGENTS.md, Makefile).
   Use when the user says implement #N, ship issue N, or work an issue into a PR.
 disable-model-invocation: true
@@ -16,11 +16,11 @@ You are the **orchestrator**. You fetch, gate, delegate, verify evidence and
 open the PR. **You do not write production code yourself**, and nothing is
 edited until Phase 0 passes and the working branch exists.
 
-**Start:** read [workspace-rails.md](../_reference/workspace-rails.md) and print
+**Start:** read [workspace.md](../_reference/workspace.md) and print
 the **Workspace profile**. Every test/lint/CI command below comes from it.
 Shared references (read when the phase needs them):
 [quality-gates.md](../_reference/quality-gates.md) ·
-[rails-rules-manifest.md](../_reference/rails-rules-manifest.md) ·
+[rules-manifest.md](../_reference/rules-manifest.md) ·
 [models.md](../_reference/models.md) ·
 [subagents.md](../_reference/subagents.md)
 
@@ -33,9 +33,9 @@ The implementation plan already lives in the issue body (written by
 |-------|-----|--------|-----------|
 | 0. Issue + rules gate | you | Issue summary, Rules loaded | plan sections missing, blocking open question |
 | Branch | you | working branch | name taken by other work |
-| 1. Implement | `rails-implementer` | Implementation report + Evidence | > 30 files, red suite it cannot fix |
-| 2. Verify (parallel, read-only) | `rails-reviewer` ∥ `browser-qa` | Review verdict, E2E report | — |
-| 2b. Fix round (max 1) | `rails-implementer` | Evidence | still red → stop and report |
+| 1. Implement | `implementer` | Implementation report + Evidence | > 30 files, red suite it cannot fix |
+| 2. Verify (parallel, read-only) | `reviewer` ∥ `browser-qa` | Review verdict, E2E report | — |
+| 2b. Fix round (max 1) | `implementer` | Evidence | still red → stop and report |
 | 3. Pull request | you, via [pr.md](pr.md) | PR URL | gate in quality-gates fails |
 
 ## Invocation
@@ -58,8 +58,8 @@ stop and list valid aliases. **Never** a max-effort variant.
 
 ```text
 implement #42
-→ Phase 0 → branch → rails-implementer (grok-higher-fast)
-  → [rails-reviewer (gpt-sol) ∥ browser-qa (composer standard)] → fix round? → PR
+→ Phase 0 → branch → implementer (grok-higher-fast)
+  → [reviewer (gpt-sol) ∥ browser-qa (composer standard)] → fix round? → PR
 ```
 
 ## Phase 0 — Issue + rules gate (mandatory)
@@ -95,7 +95,7 @@ implement #42
    - E2E needed: yes | no (from the plan)
    ```
 
-4. **Rules:** follow [rails-rules-manifest.md](../_reference/rails-rules-manifest.md)
+4. **Rules:** follow [rules-manifest.md](../_reference/rules-manifest.md)
    (predict layers → build manifest → read **every** file in full this session)
    and produce the `## Rules loaded` block.
 
@@ -118,7 +118,7 @@ No commit and no push here.
 
 ## Phase 1 — Implement (delegated)
 
-Launch the **`rails-implementer`** subagent (fallback: Task `generalPurpose`).
+Launch the **`implementer`** subagent (fallback: Task `generalPurpose`).
 **Do not pass a Task `model`** unless the user set `implement-with=` — a launch
 model overrides the agent file (default: Grok 4.6 high, standard speed; see
 [models.md](../_reference/models.md)). The subagent does
@@ -131,9 +131,9 @@ not see this chat — its prompt must contain:
 - Each numbered **Acceptance criterion** becomes a test in the project's test
   framework (from AGENTS.md / project config) that **fails first** (red)
   before production code for that criterion. Assert the WHEN/THEN as written
-- Project conventions from the rules, e.g. services inherit `ApplicationService`
-  and call `super` in `initialize`; callbacks only normalize, side effects live
-  in services/jobs; migrations via `schema-via-migrations`
+- Project conventions from the project's rules and `AGENTS.md` (base classes,
+  folder layout, naming); persistence hooks / callbacks only normalize, side
+  effects live in services/jobs; migrations via `schema-via-migrations`
 - Done = gates **G1** and **G2** of [quality-gates.md](../_reference/quality-gates.md),
   returned as `## Implementation report` + `## Evidence` with a
   **criterion → test** map (every criterion listed)
@@ -151,13 +151,14 @@ they can share the checkout). Omit Task `model` unless the matching flag was set
 
 | Subagent | When | Prompt includes |
 |----------|------|-----------------|
-| `rails-reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (including Acceptance criteria), Rules loaded |
-| `browser-qa` (`e2e-with`) | views / Turbo / Stimulus / multi-step flows changed, or plan says **E2E needed: yes** | dev URL, journeys from acceptance criteria, clean state, credentials |
+| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (including Acceptance criteria), Rules loaded |
+| `browser-qa` (`e2e-with`) | views / UI components / interactive or multi-step flows changed, or plan says **E2E needed: yes** | dev URL, journeys from acceptance criteria, clean state, credentials |
 
-Before `browser-qa`: make sure the stack is up (`make up` or profile command —
+Before `browser-qa`: make sure the stack is up (profile start command, e.g. `make up` —
 reuse a running stack) and prepare the clean state yourself (see
 `end2end-tests` Step 3). If the plan requires automated UI regression, Phase 1
-must already have added `test/system` (or Playwright) tests.
+must already have added automated E2E tests with the project's E2E tool
+(see the Workspace profile).
 
 Skip `browser-qa` with a stated reason when the change is backend-only and
 integration tests cover the acceptance criteria.
@@ -165,7 +166,7 @@ integration tests cover the acceptance criteria.
 ## Phase 2b — Fix round (max 1)
 
 Only when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
-**FAIL**. Launch `rails-implementer` again with the findings list only (P0 then
+**FAIL**. Launch `implementer` again with the findings list only (P0 then
 P1; P2/P3 listed as "optional, skip unless trivial"). Same constraints and
 Evidence. Do not launch another review unless the user asks; list anything
 still open in the PR body under **Known follow-ups**.

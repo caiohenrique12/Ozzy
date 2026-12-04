@@ -2,7 +2,7 @@
 name: create-issue-gh
 description: >-
   Creates a GitHub issue with gh whose description is an implementation plan
-  written by the read-only rails-planner subagent (approach, diagrams, TDD
+  written by the read-only planner subagent (approach, diagrams, TDD
   slices, WHEN/THEN acceptance criteria, assumptions, tests, risks, out of
   scope). Asks clarifying questions first when the answers would change scope.
   Use when the user asks to create a GitHub issue, open an issue, file a
@@ -14,7 +14,7 @@ metadata:
 
 # Create GitHub issue (plan as the description)
 
-**Start:** Read [workspace-rails.md](../_reference/workspace-rails.md) and print
+**Start:** Read [workspace.md](../_reference/workspace.md) and print
 the **Workspace profile** (the plan must use this repo's test framework).
 
 File one GitHub issue with `gh`. The issue **description is the implementation plan**. Do not write a plan file in the repo, a chat-only plan, or a comment that holds the plan. Clarifying questions whose answers would change scope are asked **before** the
@@ -29,7 +29,7 @@ Issue Progress:
 - [ ] 1. Capture the request
 - [ ] 2. Check for an existing issue
 - [ ] 3. Open questions — stop and wait when answers change scope
-- [ ] 4. rails-planner writes the plan
+- [ ] 4. planner writes the plan
 - [ ] 5. Create the issue from that plan
 - [ ] 6. Return the issue URL
 ```
@@ -63,20 +63,20 @@ scope** (who can do it, which roles, data, edge cases, out of scope, UX that
 the request left open). Do not invent answers.
 
 - If any such question is still unanswered, **stop and ask the user**. Do not
-  launch `rails-planner` and do not file the issue until they reply.
+  launch `planner` and do not file the issue until they reply.
 - After the answers (or if there were no blocking questions), collect leftovers
   that do not block the plan into a provisional **Assumptions** list, each marked
   `[unconfirmed]`. Pass the answers and that list to the planner verbatim.
 
-## Step 4 — rails-planner writes the plan
+## Step 4 — planner writes the plan
 
-Do not write the plan yourself. Launch the **`rails-planner`** subagent
+Do not write the plan yourself. Launch the **`planner`** subagent
 (read-only; fallback: Task `generalPurpose`) in the **foreground** and wait for
 it. File the issue only after it returns the plan.
 
 | Parameter | Value |
 |-----------|--------|
-| subagent | `rails-planner` |
+| subagent | `planner` |
 | model | omit (uses frontmatter `claude-opus-5[effort=high]`) unless `plan-with=<alias>` — then resolve in [models.md](../_reference/models.md) |
 
 If a named slug is not in the session's available models, stop and say so.
@@ -87,24 +87,24 @@ The subagent does not see this chat. Its prompt must include:
 
 - The user's requested behavior, verbatim
 - The title draft from Step 1
-- The **Workspace profile** (test framework, Docker entry)
+- The **Workspace profile** (stack, test framework, how the CLI runs)
 - Answers from Step 3 and the provisional **Assumptions** list
 - **Read-only** — explore the repo, then return the plan. No file edits, no commits, no `gh issue create`
 - If exploring the repo surfaces a **new** question whose answer would change
   scope, the subagent must return only a `## Questions` block (no plan). Stop,
   ask the user, and relaunch the planner with the answers. Do not file yet
-- Reuse the existing flow (services, jobs, Turbo broadcasts). Name real paths, classes, and specs
-- Look at the model, service, controller, and job that already own this behavior, and the specs beside those layers
-- Vertical slices, TDD (failing spec before production code), surgical scope
-- Models persist; controllers orchestrate HTTP; services hold business logic; jobs enqueue and delegate
-- Side effects (jobs, mail, APIs) belong in services, not model callbacks
-- Migrations run in Docker. Never plan a hand-edit of `db/schema.rb`
+- Reuse the existing flow (services, jobs, UI updates). Name real paths, classes/modules, and tests
+- Look at the model, service, controller, and job that already own this behavior, and the tests beside those layers
+- Vertical slices, TDD (failing test before production code), surgical scope
+- Models / entities persist; request handlers (controllers, routes, resolvers) orchestrate input/output; services or domain objects hold business logic; jobs enqueue and delegate; query logic lives in the data layer
+- Side effects (jobs, mail, APIs) belong in services, not persistence hooks / model callbacks
+- Migrations run with the project's migration command (inside the container when the project uses one). Never plan a hand-edit of the generated schema file
 - The plan fits **one PR of ≤ 30 files**; otherwise split into numbered PRs under **Approach** and detail only PR 1
 - Tests use the project's test framework and paths from AGENTS.md / project config — never assume a runner or directory
 - Include **two** Mermaid diagrams (GitHub renders fenced `mermaid` in issue bodies). Use real paths, classes, services, jobs, and HTTP routes from the repo — no placeholder boxes like `ServiceA`
   - **Flowchart** (`flowchart TD` or `flowchart LR`): main control path after the change — branches, guards, redirects, job enqueue, or slice order. If the repo already has Mermaid docs (e.g. under `docs/`), match their style
   - **Sequence diagram** (`sequenceDiagram`): one critical request/async path — actor(s), controller, service(s), job, DB, or external API. Keep participants to what the slice actually touches
-- Keep node labels short (under ~50 characters). Prefer `participant Foo as Readable name` when the Ruby constant is opaque
+- Keep node labels short (under ~50 characters). Prefer `participant Foo as Readable name` when the identifier is opaque
 - Fill **Acceptance criteria** with numbered, observable, testable WHEN/THEN
   (**When** / **Then**) scenarios — each one must be assertable in a test.
   No vague "should work".
@@ -136,7 +136,7 @@ sequenceDiagram
 ### Slices (in TDD order)
 1. **<slice name>** — layer: <models|controllers|services|jobs|views|…>
    - Test first: `<test path from profile>` — <what it asserts>
-   - Code: `app/<path>.rb` — <what changes>
+   - Code: `<code path>` — <what changes>
 2. …
 
 ### Files to touch
@@ -144,7 +144,7 @@ sequenceDiagram
 |------|--------|-----|
 
 ### Migrations
-<none | migration name + columns/indexes, run via the profile's Docker entry (e.g. make migrate)>
+<none | migration name + columns/indexes, run via the profile's migration command (e.g. make migrate)>
 
 ### Acceptance criteria
 Numbered WHEN/THEN (When/Then) scenarios. Observable and testable; one test will be written for each (red first) during `/implement`.
@@ -200,7 +200,7 @@ step (`/implement #<N>`). Do not paste the full plan again.
 ## Rules
 
 - Ask blocking scope questions and **wait** before planning or filing
-- `rails-planner` writes the plan, including **both** Mermaid diagrams and
+- `planner` writes the plan, including **both** Mermaid diagrams and
   **Acceptance criteria**. The parent agent files it and does not rewrite it
 - The plan lives only as the GitHub issue description
 - Do not create a markdown plan file, a branch, or a commit

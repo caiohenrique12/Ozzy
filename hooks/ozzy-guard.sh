@@ -19,6 +19,7 @@ respond() { # $1 permission, $2 message
 }
 
 # 1. Never hand-edit the generated schema from the shell (schema-via-migrations).
+#    db/schema.rb and db/structure.sql are examples of generated schema files.
 if printf '%s' "$cmd" | grep -Eq '(>|>>|tee|sed -i|perl -pi)[^|;&]*db/(schema\.rb|structure\.sql)'; then
   respond deny "the schema is only changed by running migrations (schema-via-migrations)."
 fi
@@ -40,7 +41,7 @@ fi
 
 # 4. Database wipes outside the dev stack.
 if printf '%s' "$cmd" | grep -Eq 'db:(drop|reset|purge|schema:load)' \
-   && printf '%s' "$cmd" | grep -Eq 'RAILS_ENV=production|DISABLE_DATABASE_ENVIRONMENT_CHECK'; then
+   && printf '%s' "$cmd" | grep -Eq '(RAILS_ENV|NODE_ENV|APP_ENV|ENVIRONMENT)=production|DISABLE_DATABASE_ENVIRONMENT_CHECK'; then
   respond ask "database wipe with production env / environment check disabled."
 fi
 

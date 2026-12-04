@@ -1,7 +1,7 @@
 # Quality gates (shared)
 
 One definition of "done" for every ozzy skill that writes code or opens a PR.
-Commands come from the **Workspace profile** (`workspace-rails.md`).
+Commands come from the **Workspace profile** (`workspace.md`).
 
 ## G1 — Tests green
 
@@ -19,7 +19,7 @@ Commands come from the **Workspace profile** (`workspace-rails.md`).
 - Autocorrect only in **write** phases: profile lint-fix command (e.g.
   `make fix_lint`).
 - **Read-only** phases (review, audit) use a **check-only** command
-  (e.g. `make lint`, `bin/rubocop` without `-a`/`-A`). Never autocorrect while
+  (e.g. `make lint`, or the project's linter without its fix flag). Never autocorrect while
   reviewing.
 
 ## G3 — Review size
@@ -41,7 +41,7 @@ Commands come from the **Workspace profile** (`workspace-rails.md`).
   for that exact action.
 - Never commit secrets (`.env*`, `config/master.key`, `*.pem`, credentials,
   tokens). Stop and warn instead.
-- Never hand-edit `db/schema.rb` (see `schema-via-migrations`).
+- Never hand-edit the generated schema file, e.g. `db/schema.rb` or `db/structure.sql` (see `schema-via-migrations`).
 
 ## Evidence block (every write/verify subagent returns this)
 

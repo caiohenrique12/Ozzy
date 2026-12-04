@@ -37,11 +37,11 @@ install-personal: check
 	done
 
 sync: check
-	@test -n "$(PROJECT)" || (echo "Usage: make sync PROJECT=/path/to/rails-app [LINK=1]" && exit 1)
+	@test -n "$(PROJECT)" || (echo "Usage: make sync PROJECT=/path/to/project [LINK=1]" && exit 1)
 	@$(OZZY_ROOT)/scripts/sync-to-project.sh "$(PROJECT)" $(if $(LINK),--link,)
 
 install-hooks:
-	@test -n "$(PROJECT)" || (echo "Usage: make install-hooks PROJECT=/path/to/rails-app" && exit 1)
+	@test -n "$(PROJECT)" || (echo "Usage: make install-hooks PROJECT=/path/to/project" && exit 1)
 	@mkdir -p "$(PROJECT)/.cursor/hooks"
 	@cp -f "$(OZZY_ROOT)/hooks/ozzy-guard.sh" "$(PROJECT)/.cursor/hooks/ozzy-guard.sh"
 	@chmod +x "$(PROJECT)/.cursor/hooks/ozzy-guard.sh"

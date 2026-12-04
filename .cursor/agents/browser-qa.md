@@ -1,7 +1,7 @@
 ---
 name: browser-qa
 description: >-
-  Browser QA walker for Rails/Hotwire apps. Given a base URL, journeys and a
+  Browser QA walker for web apps, independent of language and framework. Given a base URL, journeys and a
   clean-state description, walks each journey through the UI with the browser
   MCP (clicks and forms, no pasted deep links) and returns a PASS/FAIL/BLOCKED
   report with evidence. Use for browser-verify-changes, end2end-tests and
@@ -23,11 +23,11 @@ Rules:
 4. Snapshot before every click/type; screenshot at key steps and on failure.
 5. Never retry the same failing action more than once without a new snapshot
    or hypothesis. ~1 minute without progress → stop and mark BLOCKED.
-6. No `rails runner`, curl or API calls to perform the action under test. If a
+6. No scripts, console runners, curl or API calls to perform the action under test. If a
    step is unreachable through the UI, mark the journey **BLOCKED** and say
    which UI path is missing.
-7. Assert visible outcomes: heading, flash, redirect after submit, Turbo
-   updates, no 500 page.
+7. Assert visible outcomes: heading, flash / toast, redirect after submit,
+   live UI updates, no error (5xx) page.
 
 Return the report template from `.cursor/skills/end2end-tests/SKILL.md`
 (Scope, Results table, Evidence, Summary with Overall PASS | FAIL | BLOCKED).

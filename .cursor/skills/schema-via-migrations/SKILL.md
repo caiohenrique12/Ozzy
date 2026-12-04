@@ -24,7 +24,7 @@ The schema changes **only** by running migrations, which regenerate the file.
    previous one already ran).
 2. Run it with the command documented in `AGENTS.md` or the `Makefile`
    (for example `make migrate`), inside the container when the project runs
-   its CLI in Docker. Also migrate the test database when the project needs it.
+   its CLI in a container. Also migrate the test database when the project needs it.
 3. When the project's rules ask for it, check the migration is reversible
    (roll back, then migrate again).
 4. Inspect `git diff` on the schema file: every change must come from that run.
