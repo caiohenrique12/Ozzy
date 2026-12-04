@@ -41,7 +41,7 @@ Commands come from the **Workspace profile** (`workspace-rails.md`).
   for that exact action.
 - Never commit secrets (`.env*`, `config/master.key`, `*.pem`, credentials,
   tokens). Stop and warn instead.
-- Never hand-edit `db/schema.rb` (see `rails-schema-via-migrations`).
+- Never hand-edit `db/schema.rb` (see `schema-via-migrations`).
 
 ## Evidence block (every write/verify subagent returns this)
 

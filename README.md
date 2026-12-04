@@ -28,7 +28,7 @@ Skills with `disable-model-invocation: true` **run only when you type the `/` co
 | `end2end-tests` | End-to-end journeys from a clean state, clicking through the UI (no pasted deep links), with a PASS / FAIL / BLOCKED report. | `/end2end-tests` only |
 | `audit` | Collects bounded Rails and Sidekiq log excerpts (local Docker or production over read-only SSH), summarizes them with `log-summarizer`, and writes a short markdown note. | Automatic or `/audit` |
 | `hostinger-read-only-logs` | Reads `docker logs` on a VPS over a read-only SSH user, summarizes with `log-summarizer`, and writes an investigation note. | Automatic or `/hostinger-read-only-logs` |
-| `rails-schema-via-migrations` | Ensures `db/schema.rb` changes only by running migrations in Docker — never by hand edits. | Automatic |
+| `schema-via-migrations` | Ensures the database schema is never edited directly and changes only by running migrations. | Automatic |
 
 Useful flags (resolved in `_reference/models.md`; an unknown alias stops the run):
 
@@ -187,7 +187,7 @@ ozzy/
       end2end-tests/
       audit/                      # + template.md
       hostinger-read-only-logs/   # + template.md
-      rails-schema-via-migrations/
+      schema-via-migrations/
     agents/
       rails-planner.md
       rails-implementer.md

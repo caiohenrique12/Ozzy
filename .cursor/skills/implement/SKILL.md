@@ -133,7 +133,7 @@ not see this chat — its prompt must contain:
   before production code for that criterion. Assert the WHEN/THEN as written
 - Project conventions from the rules, e.g. services inherit `ApplicationService`
   and call `super` in `initialize`; callbacks only normalize, side effects live
-  in services/jobs; migrations via `rails-schema-via-migrations`
+  in services/jobs; migrations via `schema-via-migrations`
 - Done = gates **G1** and **G2** of [quality-gates.md](../_reference/quality-gates.md),
   returned as `## Implementation report` + `## Evidence` with a
   **criterion → test** map (every criterion listed)

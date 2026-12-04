@@ -18,9 +18,9 @@ respond() { # $1 permission, $2 message
   exit 0
 }
 
-# 1. Never hand-edit db/schema.rb from the shell (rails-schema-via-migrations).
-if printf '%s' "$cmd" | grep -Eq '(>|>>|tee|sed -i|perl -pi)[^|;&]*db/schema\.rb'; then
-  respond deny "db/schema.rb is only changed by running migrations (rails-schema-via-migrations)."
+# 1. Never hand-edit the generated schema from the shell (schema-via-migrations).
+if printf '%s' "$cmd" | grep -Eq '(>|>>|tee|sed -i|perl -pi)[^|;&]*db/(schema\.rb|structure\.sql)'; then
+  respond deny "the schema is only changed by running migrations (schema-via-migrations)."
 fi
 
 # 2. Read-only production logs: only docker ps / docker logs over the logs SSH user.
