@@ -53,9 +53,9 @@ If the user asks for `max`, substitute `high` and say so.
 | Agent | Default `model:` (frontmatter) | Effort / speed | Why |
 |-------|--------------------------------|----------------|-----|
 | Orchestrator (the skill, parent chat) | whatever you pick in the UI; prefer Cursor model, **medium** | medium | Coordinates, does not write production code. OpenAI calls `medium` the balanced default for agentic work. |
-| `rails-planner` | `claude-opus-5[effort=high]` | high | Short, high-judgement plan (Mermaid, TDD slices, ≤30 files). OpenAI: `high` for deep planning. Anthropic: `high` thinks on most requests that benefit from it. Override with `plan-with=`. |
-| `rails-implementer` | `grok-4.6[effort=high,fast=false]` | high, standard speed | Long TDD loop; quality of the diff matters more than first-token latency. Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
-| `rails-reviewer` | `gpt-5.6-sol[effort=high]` | high | Independent review; OpenAI lists `high`/`xhigh` for code review and hard reasoning. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
+| `planner` | `claude-opus-5[effort=high]` | high | Short, high-judgement plan (Mermaid, TDD slices, ≤30 files). OpenAI: `high` for deep planning. Anthropic: `high` thinks on most requests that benefit from it. Override with `plan-with=`. |
+| `implementer` | `grok-4.6[effort=high,fast=false]` | high, standard speed | Long TDD loop; quality of the diff matters more than first-token latency. Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
+| `reviewer` | `gpt-5.6-sol[effort=high]` | high | Independent review; OpenAI lists `high`/`xhigh` for code review and hard reasoning. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
 | `browser-qa` | `composer-2.5[fast=false]` | n/a (Composer has Fast, not a published effort ladder) | Tool-heavy UI walk; Cursor's built-in Browser subagent already uses a faster/cheaper model for noisy snapshots. Standard Composer is the cheap included-pool option (see costs below). Override with `e2e-with=` / `model=`. |
 | `log-summarizer` | `composer-2.5[fast=false]` | n/a | Structured extract + redaction, not design. Same cheap pin. |
 
@@ -65,7 +65,7 @@ Aliases the skills still accept (resolve to the Task slug, including brackets):
 |-------|-----------------|-------|-------------|
 | `grok-higher` / `grok-4.6-high` | `grok-4.6[effort=high,fast=false]` | Cursor | implement (default) |
 | `grok-higher-fast` / `grok-4.6-high-fast` | `cursor-grok-4.6-high-fast` | Cursor | implement when you explicitly want Fast (2×) |
-| `grok-4.7-high` | `grok-4.7[reasoning_effort=high,fast=false]` | Cursor | log investigation note (hostinger, Grok step) |
+| `grok-4.7-high` | `grok-4.7[reasoning_effort=high,fast=false]` | Cursor | log investigation note (vps-read-only-logs, Grok step) |
 | `grok-4.7-high-fast` | `grok-4.7-high-fast` | Cursor | same, Fast |
 | `grok-4.5-high-fast` / `grok-fast` | `cursor-grok-4.5-high-fast` | Cursor | quick fixes (legacy alias) |
 | `composer` / `composer-2.5` | `composer-2.5[fast=false]` | Cursor | browser QA, log summary (cheap) |

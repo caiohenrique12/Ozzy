@@ -15,7 +15,7 @@ metadata:
 
 # End-to-end browser tests (`/end2end-tests`)
 
-Read [workspace-rails.md](../_reference/workspace-rails.md) for dev URL, stack
+Read [workspace.md](../_reference/workspace.md) for dev URL, stack
 startup, and whether this repo uses Playwright, system tests, or browser-only QA.
 
 You are the **orchestrator**. Do not run the browser walkthrough yourself —
@@ -38,7 +38,7 @@ Discover scope → Ensure stack → Reset to clean state → Delegate browser QA
 
 ### Step 1 — Discover scope (orchestrator)
 
-Run on the **host** (not inside Docker unless the project says otherwise):
+Run on the **host** (inside the container only when the project says its CLI runs there):
 
 ```bash
 git branch --show-current
@@ -53,15 +53,15 @@ From the diff, derive:
 
 - **Feature summary** — what user-visible behaviour changed
 - **Journeys to test** — ordered flows a real user would follow (happy path + one critical negative path per security/auth change)
-- **Start URL** — app root or engine mount path
+- **Start URL** — app root or the documented mount / sub-path
 - **Clean-state definition** — what “from scratch” means for this feature (e.g. no org/admin, fresh DB, logged out)
 
 Read `AGENTS.md`, `README.md`, and `Makefile` (or equivalents) for project-specific URLs, credentials, and CLI conventions.
 
 ### Step 2 — Ensure the app is running (orchestrator)
 
-1. Check whether the dev server is already up (`docker compose ps`, `curl` on the app URL).
-2. **Reuse** a running stack — do not start a second `docker compose up` for the same work.
+1. Check whether the dev server is already up (the project's status command, or `curl` on the app URL).
+2. **Reuse** a running stack — do not start a second instance for the same work.
 3. Start only when stopped (`make up`, `bin/dev`, etc. per project docs).
 
 Record the base URL (e.g. `http://127.0.0.1:3000`).
@@ -79,16 +79,16 @@ Derive reset steps from the branch scope:
 | Admin CRUD | Signed in as admin after onboarding or seed |
 | General UI | Logged-in state appropriate to the feature |
 
-Use the project’s Docker/Makefile path when Ruby/Rails CLI is required (see
-`AGENTS.md`), e.g. `make db_reset` / `make seed` or the documented
-`docker compose exec <service> bin/rails …` equivalent.
+Use the project's documented reset / seed commands from `AGENTS.md` or the
+`Makefile` (e.g. `make db_reset` / `make seed`), inside the container when the
+project runs its CLI there.
 
 **Safety:** resets are **development database only**. Never run `db:reset`,
 `db:drop` or `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` against anything other than
 the local dev stack, and ask the user before wiping a dev DB that may hold data
 they care about.
 
-Verify reset succeeded (HTTP probe or `rails runner` one-liner) before delegating.
+Verify reset succeeded (HTTP probe or a read-only check with the project's console/CLI) before delegating.
 
 Project-specific reset recipes, start URLs and **test credentials** live in the
 project's `AGENTS.md` (section "E2E quick reference") — never in this shared
@@ -104,7 +104,7 @@ pass everything listed here, because it does not see this chat.
 - Base URL and mount prefix
 - Feature summary and journey list (from Step 1)
 - Clean-state assumptions (from Step 3)
-- Test credentials or mail-capture strategy (Letter Opener, MailCatcher, etc.)
+- Test credentials or mail-capture strategy (dev mail UI, e.g. Mailpit, MailCatcher)
 - Explicit rule: **navigate like a user** — start URL only, then clicks/forms/mail-UI links; no pasted mid-flow URLs; no runner-built reset/approve shortcuts unless BLOCKED
 - Project rules: follow `AGENTS.md`; do not commit
 
@@ -116,9 +116,9 @@ Journeys must be walked **through the UI**, the way a human would. Do not short-
 |---------|-----------|
 | `browser_navigate` once to the **journey start URL** (login, marketing home, onboarding entry) | Jumping to mid-flow URLs (e.g. `/checkout/step-2`, `/admin/items/123`, a password-reset URL built in a shell) |
 | Clicking in-app links, nav, buttons, tabs, "Continue", "View details", flash CTAs | `browser_navigate` (or address-bar paste) to every next step |
-| Opening email in MailCatcher / Letter Opener and **clicking** the link in the message | Generating reset/confirm tokens via `rails runner` and pasting the URL into the browser |
+| Opening email in the dev mail UI (e.g. Mailpit, MailCatcher) and **clicking** the link in the message | Generating reset/confirm tokens via a script or console runner and pasting the URL into the browser |
 | Filling forms and submitting | Approving/creating records only via runner while claiming a “browser” pass |
-| Runner **only** for clean-state setup/teardown or read-only assertions (counts, `blob_id`) | Runner that performs the user action under test (approve, complete step, set password) unless the browser path is **BLOCKED** and reported as such |
+| Script / console runner **only** for clean-state setup/teardown or read-only assertions (counts, record IDs) | Runner that performs the user action under test (approve, complete step, set password) unless the browser path is **BLOCKED** and reported as such |
 
 If a step is unreachable without a pasted URL, mark the journey **BLOCKED** and say what UI path was missing — do not fake completion with deep links.
 
@@ -137,7 +137,7 @@ If a step is unreachable without a pasted URL, mark the journey **BLOCKED** and 
 - Walk every derived journey end-to-end in order **via UI navigation**.
 - Assert visible outcomes (page title/heading, flash, redirect URL after a click/submit, key UI state).
 - For auth/onboarding: include at least one unauthenticated redirect and one invalid-input path when the branch touched those flows.
-- For email-dependent steps: open the message in the **dev mail UI** (MailCatcher, Letter Opener, etc.) and click the link there. Do **not** extract tokens via `rails runner` unless the mail UI is unreachable — then mark **BLOCKED** (or document the fallback explicitly in Evidence).
+- For email-dependent steps: open the message in the **dev mail UI** (e.g. Mailpit, MailCatcher) and click the link there. Do **not** extract tokens via a script or console runner unless the mail UI is unreachable — then mark **BLOCKED** (or document the fallback explicitly in Evidence).
 
 **Subagent deliverable:** structured per-journey results (see [report template](#report-template)).
 
@@ -199,7 +199,7 @@ project's `AGENTS.md` under **E2E quick reference**, e.g.:
 |------|-------|-----------|
 | Onboarding | `make db_reset` | http://localhost:3000/ |
 | Admin flows | `make seed` | http://localhost:3000/login |
-Seeded admin: see `db/seeds.rb` (dev only)
+Seeded admin: see the project's seed data (dev only)
 ```
 
 ## Anti-patterns

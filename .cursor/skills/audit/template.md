@@ -12,11 +12,11 @@ Two to four sentences on overall health: traffic, errors, job failures.
 
 Chronological bullets for the most important events.
 
-## Rails
+## App / web
 
 Requests, errors, exceptions, and patterns worth attention.
 
-## Sidekiq
+## Jobs
 
 Jobs performed, failures, retries, and queue-related signals visible in the log.
 

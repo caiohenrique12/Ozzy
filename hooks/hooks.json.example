@@ -5,7 +5,7 @@
       {
         "command": ".cursor/hooks/ozzy-guard.sh",
         "timeout": 5,
-        "matcher": "schema\\.rb|LOGS_SSH|git (push|reset|clean|commit)|db:(drop|reset|purge|schema:load)"
+        "matcher": "schema\\.rb|structure\\.sql|LOGS_SSH|git (push|reset|clean|commit)|db:(drop|reset|purge|schema:load)"
       }
     ]
   }

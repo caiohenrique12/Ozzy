@@ -6,11 +6,11 @@ https://cursor.com/docs/context/subagents
 
 | Subagent | Writes? | Default model (frontmatter) | Effort / speed | Used by |
 |----------|---------|-----------------------------|----------------|---------|
-| `rails-planner` | no (`readonly`) | `claude-opus-5[effort=high]` | high | `create-issue-gh` |
-| `rails-implementer` | yes | `grok-4.6[effort=high,fast=false]` | high, standard | `implement` Phase 1, review fixes |
-| `rails-reviewer` | no (`readonly`) | `gpt-5.6-sol[effort=high]` | high; different family | `implement` Phase 2, `code-review-rails` |
+| `planner` | no (`readonly`) | `claude-opus-5[effort=high]` | high | `create-issue-gh` |
+| `implementer` | yes | `grok-4.6[effort=high,fast=false]` | high, standard | `implement` Phase 1, review fixes |
+| `reviewer` | no (`readonly`) | `gpt-5.6-sol[effort=high]` | high; different family | `implement` Phase 2, `code-review` |
 | `browser-qa` | no code edits | `composer-2.5[fast=false]` | Composer standard (no effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` Phase 2 |
-| `log-summarizer` | no (`readonly`) | `composer-2.5[fast=false]` | Composer standard | `audit`, `hostinger-read-only-logs` |
+| `log-summarizer` | no (`readonly`) | `composer-2.5[fast=false]` | Composer standard | `audit`, `vps-read-only-logs` |
 
 **Launch rule** (see [models.md](models.md)): launch **without** a Task `model`
 so the frontmatter pin (model + effort) is used. Only name a model at launch
@@ -32,17 +32,17 @@ Rationale and sources: [models.md](models.md) ("Why cheaper models…").
 4. **Handoff contract:** every subagent ends with its section from
    "Handoff blocks" below. The orchestrator checks it before the next phase.
 5. **Bounded loops:** at most one fix round after review (two only for
-   `code-review-rails` full mode). Never loop until "perfect".
+   `code-review` full mode). Never loop until "perfect".
 6. Subagents never commit, push, open PRs or touch GitHub — the orchestrator
    does, after the gates in `quality-gates.md`.
 
 ## Handoff blocks
 
-**rails-planner** → either a `## Questions` block (blocking scope; parent asks
+**planner** → either a `## Questions` block (blocking scope; parent asks
 and waits) or the issue plan template (Approach … Acceptance criteria …
 Assumptions … Out of scope), nothing else.
 
-**rails-implementer** →
+**implementer** →
 ```text
 ## Implementation report
 - Slices: <slice> — done | partial | N/A (one line each)
@@ -51,7 +51,7 @@ Assumptions … Out of scope), nothing else.
 ## Evidence   (see quality-gates.md, including criterion → test)
 ```
 
-**rails-reviewer** →
+**reviewer** →
 ```text
 ## Review
 - Scope: <branch, base...head, n files>

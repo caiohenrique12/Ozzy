@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 # Create PR (CI-gated)
 
-**Start:** Read [workspace-rails.md](../_reference/workspace-rails.md) and note
+**Start:** Read [workspace.md](../_reference/workspace.md) and note
 the **CI** command. Gates G3–G5 are defined in
 [quality-gates.md](../_reference/quality-gates.md).
 
@@ -108,7 +108,7 @@ Skip when this `HEAD` already has a green CI run **this session** (same tree). R
 1. Use the command from the workspace profile (`bin/ci`, `bin/ci-check`, `make ci`, etc.).
 2. Run from **repo root on the host** unless `AGENTS.md` says otherwise.
 3. Start the dev stack first if the script or docs require it.
-4. Long runs: allow enough time for Docker + full tests; use permissions if sandbox blocks Docker.
+4. Long runs: allow enough time for the dev stack + full tests; use permissions if the sandbox blocks the stack.
 5. **If anything failed:** stop. Do not push or open a PR unless the user asks you to fix CI.
 
 ## Step 4 — If nothing broken, push the changes
