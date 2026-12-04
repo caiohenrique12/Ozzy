@@ -27,7 +27,7 @@ Skills with `disable-model-invocation: true` **run only when you type the `/` co
 | `browser-verify-changes` | UI / Hotwire smoke of the diff in the browser MCP, against the workspace dev stack. For from-scratch journeys with a database reset, use `end2end-tests`. | Automatic or `/browser-verify-changes` |
 | `end2end-tests` | End-to-end journeys from a clean state, clicking through the UI (no pasted deep links), with a PASS / FAIL / BLOCKED report. | `/end2end-tests` only |
 | `audit` | Collects bounded Rails and Sidekiq log excerpts (local Docker or production over read-only SSH), summarizes them with `log-summarizer`, and writes a short markdown note. | Automatic or `/audit` |
-| `hostinger-read-only-logs` | Reads `docker logs` on a VPS over a read-only SSH user, summarizes with `log-summarizer`, and writes an investigation note. | Automatic or `/hostinger-read-only-logs` |
+| `vps-read-only-logs` | Reads `docker logs` on a VPS over a read-only SSH user, summarizes with `log-summarizer`, and writes an investigation note. | Automatic or `/vps-read-only-logs` |
 | `schema-via-migrations` | Ensures the database schema is never edited directly and changes only by running migrations. | Automatic |
 
 Useful flags (resolved in `_reference/models.md`; an unknown alias stops the run):
@@ -37,7 +37,7 @@ Useful flags (resolved in `_reference/models.md`; an unknown alias stops the run
 - `/code-review-rails` — `read-only`, `review-with=`, `implement-with=`, `review-again-with=`, `last-round-fix=`
 - `/end2end-tests` — `model=`
 - `/audit` — `local` or `production`, plus a symptom or time window
-- `/hostinger-read-only-logs` — app, role (`web`, `jobs`, `proxy`, `redis`, …) and symptom
+- `/vps-read-only-logs` — app, role (`web`, `jobs`, `proxy`, `redis`, …) and symptom
 
 ## Subagents
 
@@ -51,7 +51,7 @@ The parent chat (the skill orchestrator) should stay on a Cursor model at **medi
 | `rails-implementer` | Yes | `grok-4.6[effort=high,fast=false]` (high, standard speed — Fast on Grok is 2× the token price) | `implement` (phases 1 and 2b), `code-review-rails` fixes |
 | `rails-reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=high]` (a different family from the implementer) | `implement` (phase 2), `code-review-rails` |
 | `browser-qa` | Does not edit code | `composer-2.5[fast=false]` (Composer standard; no published effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` (phase 2) |
-| `log-summarizer` | No (`readonly`) | `composer-2.5[fast=false]` | `audit`, `hostinger-read-only-logs` |
+| `log-summarizer` | No (`readonly`) | `composer-2.5[fast=false]` | `audit`, `vps-read-only-logs` |
 
 Aliases, usage pools (Cursor vs third-party), and the effort ceiling (**high**; `max` / `xhigh` are not the default) live in `.cursor/skills/_reference/models.md`. Cursor docs: [Subagents](https://cursor.com/docs/subagents).
 
@@ -75,7 +75,7 @@ flowchart TD
 
 Only **read-only** agents run in parallel on the same checkout. Writers go one at a time. Subagents never commit, push, or open a PR: the orchestrator does that after the gates pass.
 
-Skills that also run on their own, outside this chain: `code-review-rails`, `browser-verify-changes`, `end2end-tests`, `create-pr`. Logs: `audit` and `hostinger-read-only-logs` → `log-summarizer`.
+Skills that also run on their own, outside this chain: `code-review-rails`, `browser-verify-changes`, `end2end-tests`, `create-pr`. Logs: `audit` and `vps-read-only-logs` → `log-summarizer`.
 
 ## Install
 
@@ -110,7 +110,7 @@ Or point the project's `.cursor/skills` at the Ozzy tree (an existing skills dir
 
 ### Production logs (SSH)
 
-The `hostinger-read-only-logs` skill (and production fetch in `audit`) uses a read-only SSH user. Host and key come from the environment — **there are no built-in defaults**.
+The `vps-read-only-logs` skill (and production fetch in `audit`) uses a read-only SSH user. Host and key come from the environment — **there are no built-in defaults**.
 
 Copy `.env.example` to `.env` in the Ozzy repo root or in the project you have open (the skill sources the first file it finds). Never commit `.env`.
 
@@ -186,7 +186,7 @@ ozzy/
       browser-verify-changes/
       end2end-tests/
       audit/                      # + template.md
-      hostinger-read-only-logs/   # + template.md
+      vps-read-only-logs/   # + template.md
       schema-via-migrations/
     agents/
       rails-planner.md
