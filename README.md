@@ -1,0 +1,210 @@
+<p align="center"><img src="assets/logo.png" alt="Ozzy Skillforge" width="200"></p>
+
+# Ozzy Skillforge
+
+A shared kit of **Cursor Agent Skills** and **subagents** for project work — product-agnostic, driven by each repo's `AGENTS.md` and `Makefile`.
+
+Skills discover how the open workspace runs tests, CI, Docker, and dev URLs. The kit does not hard-code product names, ports, or a test framework. It started as a consolidation of personal Rails projects and is safe to symlink or sync into any workspace.
+
+## What it is
+
+Ozzy Skillforge is a versioned hub. You edit skills and agents here, then install them into `~/.cursor/` (every project in the editor) or `PROJECT/.cursor/` (one repo, including the CLI and Cloud Agents).
+
+Each skill is a folder with a `SKILL.md`. Subagents live in `.cursor/agents/*.md` and run in an isolated context, with model and reasoning effort in their frontmatter. Shared references (gates, models, rules manifest) live in `.cursor/skills/_reference/` — they are not `/` skills.
+
+App-specific values (URLs, test credentials, reset recipes) belong in that project's `AGENTS.md`, never in a shared skill.
+
+## Skills
+
+Skills with `disable-model-invocation: true` **run only when you type the `/` command**. The others may be applied automatically when the request matches their description, or you can invoke them with `/` the same way.
+
+| Skill | What it does | How to invoke |
+|-------|--------------|---------------|
+| `create-issue-gh` | Opens a GitHub issue with `gh`. Asks and waits first when answers would change scope. The body is the implementation plan (Approach, diagrams, TDD-ordered slices, When/Then acceptance criteria, Assumptions, tests, risks, out of scope) — the input contract for `implement`. | `/create-issue-gh` only |
+| `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → at most one fix round → PR with green local CI. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `create-pr` | Commits shippable work, requires at most 30 files and green local CI, pushes, and opens the PR with `gh`. | `/create-pr` only |
+| `code-review-rails` | Orchestrates review → fix → re-review → last-round fix via subagents. Pass `read-only` for findings only, with no file edits. | Automatic or `/code-review-rails` |
+| `browser-verify-changes` | UI / Hotwire smoke of the diff in the browser MCP, against the workspace dev stack. For from-scratch journeys with a database reset, use `end2end-tests`. | Automatic or `/browser-verify-changes` |
+| `end2end-tests` | End-to-end journeys from a clean state, clicking through the UI (no pasted deep links), with a PASS / FAIL / BLOCKED report. | `/end2end-tests` only |
+| `audit` | Collects bounded Rails and Sidekiq log excerpts (local Docker or production over read-only SSH), summarizes them with `log-summarizer`, and writes a short markdown note. | Automatic or `/audit` |
+| `hostinger-read-only-logs` | Reads `docker logs` on a VPS over a read-only SSH user, summarizes with `log-summarizer`, and writes an investigation note. | Automatic or `/hostinger-read-only-logs` |
+| `rails-schema-via-migrations` | Ensures `db/schema.rb` changes only by running migrations in Docker — never by hand edits. | Automatic |
+
+Useful flags (resolved in `_reference/models.md`; an unknown alias stops the run):
+
+- `/implement #42` — `implement-with=`, `review-with=`, `e2e-with=`, `no-review`, `no-pr`
+- `/create-issue-gh` — `plan-with=`
+- `/code-review-rails` — `read-only`, `review-with=`, `implement-with=`, `review-again-with=`, `last-round-fix=`
+- `/end2end-tests` — `model=`
+- `/audit` — `local` or `production`, plus a symptom or time window
+- `/hostinger-read-only-logs` — app, role (`web`, `jobs`, `proxy`, `redis`, …) and symptom
+
+## Subagents
+
+Defined in `.cursor/agents/`. Effort and Fast go **inside** `model:` (there is no separate `effort:` field). Launch the subagent **without** a Task `model` so the file pin is used; a `*-with=` flag on the skill overrides the pin.
+
+The parent chat (the skill orchestrator) should stay on a Cursor model at **medium** effort: it coordinates and does not write production code.
+
+| Agent | Writes code? | Default model / effort | Used by |
+|-------|--------------|------------------------|---------|
+| `rails-planner` | No (`readonly`) | `claude-opus-5[effort=high]` | `create-issue-gh` |
+| `rails-implementer` | Yes | `grok-4.6[effort=high,fast=false]` (high, standard speed — Fast on Grok is 2× the token price) | `implement` (phases 1 and 2b), `code-review-rails` fixes |
+| `rails-reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=high]` (a different family from the implementer) | `implement` (phase 2), `code-review-rails` |
+| `browser-qa` | Does not edit code | `composer-2.5[fast=false]` (Composer standard; no published effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` (phase 2) |
+| `log-summarizer` | No (`readonly`) | `composer-2.5[fast=false]` | `audit`, `hostinger-read-only-logs` |
+
+Aliases, usage pools (Cursor vs third-party), and the effort ceiling (**high**; `max` / `xhigh` are not the default) live in `.cursor/skills/_reference/models.md`. Cursor docs: [Subagents](https://cursor.com/docs/subagents).
+
+## `/implement` flow
+
+The plan already lives in the issue body (written by `/create-issue-gh`). `implement` **does not plan**: it uses the body as-is. If required sections are missing (Approach, Slices in TDD order, Files to touch, Migrations, **Acceptance criteria**, Tests with **E2E needed?**, **Assumptions**, Risks / open questions, Out of scope), the run stops and asks you to run `/create-issue-gh`. Each acceptance criterion becomes a test in the project's test framework (AGENTS.md / project config) that fails first (red) before implementation; the Evidence block maps criterion → test.
+
+```mermaid
+flowchart TD
+  A["/create-issue-gh<br/>rails-planner"] --> B["/implement #N"]
+  B --> C["Phase 0 — issue + rules"]
+  C --> D["Working branch"]
+  D --> E["Phase 1 — rails-implementer<br/>TDD + Evidence"]
+  E --> F["Phase 2 — in parallel, read-only"]
+  F --> G["rails-reviewer"]
+  F --> H["browser-qa<br/>if the issue touches UI / E2E"]
+  G --> I["Phase 2b — at most one fix round"]
+  H --> I
+  I --> J["Phase 3 — create-pr<br/>≤ 30 files, green local CI"]
+```
+
+Only **read-only** agents run in parallel on the same checkout. Writers go one at a time. Subagents never commit, push, or open a PR: the orchestrator does that after the gates pass.
+
+Skills that also run on their own, outside this chain: `code-review-rails`, `browser-verify-changes`, `end2end-tests`, `create-pr`. Logs: `audit` and `hostinger-read-only-logs` → `log-summarizer`.
+
+## Install
+
+### All projects in the editor (personal)
+
+```bash
+cd ~/projects/ozzy
+make install-personal
+```
+
+Symlinks each skill folder **and `_reference/`** into `~/.cursor/skills/`, and each agent into `~/.cursor/agents/`. User-level agents load in the editor; the CLI and Cloud Agents read only the repository's `.cursor/agents/` — use `make sync` in those cases.
+
+### One repository
+
+```bash
+make sync PROJECT=~/projects/my-rails-app          # copy skills + agents
+make sync PROJECT=~/projects/my-rails-app LINK=1   # symlinks instead of rsync
+make install-hooks PROJECT=~/projects/my-rails-app # optional safety hook
+```
+
+`make sync` leaves existing project agents with other names untouched. Without `LINK=1`, skills are copied with `rsync -a --delete`.
+
+Or point the project's `.cursor/skills` at the Ozzy tree (an existing skills directory is moved to a timestamped backup; Ozzy agents are symlinked one by one, others stay):
+
+```bash
+./scripts/link-project-skills.sh ~/projects/my-rails-app
+```
+
+### Optional safety hook
+
+`hooks/ozzy-guard.sh` is a `beforeShellExecution` hook ([docs](https://cursor.com/docs/hooks)). It **denies** shell writes to `db/schema.rb` and non-read-only commands on the logs host; it **asks** before a force-push, `reset --hard`, `clean -f`, `--no-verify`, and database wipes with `RAILS_ENV=production` or `DISABLE_DATABASE_ENVIRONMENT_CHECK`. If the project already has `.cursor/hooks.json`, the Makefile tells you to merge `hooks/hooks.json.example` by hand.
+
+### Production logs (SSH)
+
+The `hostinger-read-only-logs` skill (and production fetch in `audit`) uses a read-only SSH user. Host and key come from the environment — **there are no built-in defaults**.
+
+Copy `.env.example` to `.env` in the Ozzy repo root or in the project you have open (the skill sources the first file it finds). Never commit `.env`.
+
+```bash
+cp .env.example .env   # then edit LOGS_SSH_TARGET and LOGS_SSH_KEY
+```
+
+```bash
+# .env
+LOGS_SSH_TARGET=user@your-vps-host
+LOGS_SSH_KEY=~/.ssh/your-key
+```
+
+If `LOGS_SSH_TARGET` or `LOGS_SSH_KEY` is unset after sourcing, the skill **stops and asks**. You can also export the same variables in the shell.
+
+On the remote host, only `docker ps` and `docker logs` are allowed (no `sudo`, `docker exec`, `run`, `stop`, `rm`, `inspect`, or `compose`). If the key is locked, run `ssh-add "$LOGS_SSH_KEY"` on your machine. Never paste, print, or ask for the private key.
+
+## Make targets
+
+| Target | What it does |
+|--------|----------------|
+| `make help` | Lists the targets below |
+| `make check` | Validates frontmatter (`name` = folder/file, `description`) and relative links |
+| `make install-personal` | Runs `check` and symlinks into `~/.cursor/skills` and `~/.cursor/agents` |
+| `make sync PROJECT=path` | Runs `check` and installs skills + agents into `PROJECT/.cursor/` (copy) |
+| `make sync PROJECT=path LINK=1` | Same, with symlinks |
+| `make install-hooks PROJECT=path` | Copies `ozzy-guard.sh` and, if missing, `hooks.json` |
+
+`install-personal` and `sync` run `make check` first. Edit skills only in Ozzy and reinstall if needed.
+
+## Requirements
+
+- [Cursor](https://cursor.com), with Agent Skills (`.cursor/skills/`) and subagents (`.cursor/agents/`)
+- `make`, `bash`, and `git`
+- `rsync`, for `make sync` without `LINK=1`
+- [GitHub CLI](https://cli.github.com/) (`gh`) authenticated, for `create-issue-gh`, `implement`, and `create-pr`
+- In the target app: `AGENTS.md` and `Makefile` (skills build the *Workspace profile* from these, plus `.cursor/rules/` and compose). Tests, lint, CI, and the dev URL come from there
+- For the hook: `python3` helps parse the JSON input (without it, the script matches against the raw JSON)
+- For production logs: a read-only SSH key and `LOGS_SSH_TARGET` / `LOGS_SSH_KEY` in `.env` or the environment
+
+## Quality gates
+
+One definition of "done" for every skill that writes code or opens a PR. Commands come from the *Workspace profile* (`.cursor/skills/_reference/quality-gates.md` and `workspace-rails.md`).
+
+| Gate | Rule |
+|------|------|
+| **G1 — Tests** | The profile's full suite exits **0**. No new `skip`, no weakened assertions. If the project sets a coverage threshold (AGENTS.md / config), the run must meet it. Each acceptance criterion has a test in the project's framework, written red first. |
+| **G2 — Lint** | Autocorrect only in write phases (e.g. `make fix_lint`). Review and audit use a check-only command (e.g. `make lint` / `bin/rubocop` without `-a`/`-A`). |
+| **G3 — Size** | The PR changes **at most 30 files** versus its base (tests count). Over that: do not run CI, do not push; suggest a split (Cursor's `/split-to-prs` can help). |
+| **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. |
+| **G5 — Git** | No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of `db/schema.rb`. |
+
+Every subagent that writes or verifies returns an **Evidence** block (branch, files, test command → exit code, coverage, lint, criterion → test). The orchestrator checks it and still runs one cheap check before the next phase.
+
+## Layout
+
+```text
+ozzy/
+  assets/logo.png
+  .env.example
+  .cursor/
+    skills/
+      _reference/                 # shared, not slash skills
+        workspace-rails.md
+        quality-gates.md
+        rails-rules-manifest.md
+        models.md
+        subagents.md
+      implement/SKILL.md, pr.md
+      create-issue-gh/
+      create-pr/
+      code-review-rails/          # + anti-patterns.md
+      browser-verify-changes/
+      end2end-tests/
+      audit/                      # + template.md
+      hostinger-read-only-logs/   # + template.md
+      rails-schema-via-migrations/
+    agents/
+      rails-planner.md
+      rails-implementer.md
+      rails-reviewer.md
+      browser-qa.md
+      log-summarizer.md
+  hooks/ozzy-guard.sh
+  hooks/hooks.json.example
+  scripts/                        # sync, link, check
+  Makefile
+  README.md
+```
+
+## Maintenance and caveats
+
+- **Source of truth.** Edit only in Ozzy. Model renamed? Update `_reference/models.md` only.
+- **Slash invocation.** With `disable-model-invocation`, typing `implement #42` without the slash does not trigger the skill — use `/implement #42`.
+- **Model identifiers.** The documented form uses brackets (`grok-4.6[effort=high,fast=false]`). If an id is not recognized, Cursor may fall back to the parent model **with no error**. Confirm in the picker and in [Models & Pricing](https://cursor.com/docs/models-and-pricing).
+- **Plan and Fast.** On the Plus plan, Cursor models are fixed (Fast off, medium effort). On legacy Pro / Pro+ / Ultra, Fast is the default speed for Grok. On legacy request-based plans without Max Mode, Cursor docs say subagents may run Composer regardless of the configured `model`.
+- **Isolated checkouts.** Two writing subagents on the same checkout overwrite each other; run them one at a time, or ask for isolation (worktree) explicitly.

@@ -1,0 +1,187 @@
+---
+name: create-pr
+description: >-
+  Commits uncommitted work, runs this repo's local CI script (bin/ci,
+  bin/ci-check, or Makefile target), then pushes and opens a GitHub PR with gh.
+  Project-agnostic. Use to create/open/submit a PR or ship the current branch.
+disable-model-invocation: true
+---
+
+# Create PR (CI-gated)
+
+**Start:** Read [workspace-rails.md](../_reference/workspace-rails.md) and note
+the **CI** command. Gates G3–G5 are defined in
+[quality-gates.md](../_reference/quality-gates.md).
+
+Gate every PR on a green local CI run. Do not push or open a PR if CI fails.
+If the working tree has uncommitted shippable changes, commit them first.
+
+Copy and track:
+
+```
+PR Progress:
+- [ ] 1. Gather git/PR context
+- [ ] 2. Commit uncommitted work (if any)
+- [ ] 2b. Review size ≤ 30 files (G3)
+- [ ] 3. Run local CI (workspace profile)
+- [ ] 4. If nothing broken, push the changes
+- [ ] 5. Create the PR
+- [ ] 6. Return the PR URL
+```
+
+## Step 1 — Gather context (parallel)
+
+Run together:
+
+```bash
+git status
+git diff
+git diff --staged
+git branch -vv
+git rev-parse --abbrev-ref HEAD
+git rev-parse --abbrev-ref @{upstream} 2>/dev/null || true
+git log --oneline -10
+git log --oneline main..HEAD 2>/dev/null || git log --oneline master..HEAD 2>/dev/null || true
+git diff main...HEAD 2>/dev/null || git diff master...HEAD 2>/dev/null || true
+gh repo view --json nameWithOwner,url,defaultBranchRef
+gh pr list --limit 5
+```
+
+Detect the base branch from `defaultBranchRef`.
+
+**Use the branch that already exists. Do not create another one.**
+
+- When `HEAD` is not the default branch, that branch is the PR head. Stay on it. Do not run `git checkout -b`. Do not rename it. Do not switch to an older branch unless the user names that branch.
+- When `HEAD` is the default branch (`main`, `master`, or `defaultBranchRef`) and a local or remote branch already contains this work, check that branch out and open the PR from it.
+- Create a branch only when `HEAD` is the default branch and no existing branch already has these commits.
+
+If a PR already exists for this branch, do not create a duplicate — report the existing URL after CI (and after committing any leftover work if needed).
+
+## Step 2 — Commit uncommitted work (if any)
+
+If `git status` shows modified, staged, or untracked files that belong to the
+feature (not secrets), **commit them before CI**. Asking to create a PR
+implies the current working tree should be shipped.
+
+**Do commit when** there is unstaged/staged/untracked shippable work (even if
+the user did not say "commit" separately).
+
+**Do not commit** when the tree is clean, when the only changes are secrets
+(`.env`, credentials) — stop and warn — or when the user explicitly asked to
+leave changes uncommitted.
+
+**Commit protocol:**
+
+1. Parallel: `git status`, `git diff` (staged + unstaged), `git log --oneline -10`
+2. Draft a concise 1–2 sentence message focused on why (match repo style)
+3. `git add` relevant paths only (never secrets)
+4. Commit via HEREDOC:
+
+```bash
+git commit -m "$(cat <<'EOF'
+Commit message here.
+
+EOF
+)"
+```
+
+5. Verify with `git status`. If a hook fails, fix and create a **new** commit
+   (do not amend unless amend rules all apply).
+
+After committing (or if already clean), if there are still **no commits ahead
+of base**, stop — do not open an empty PR.
+
+## Step 2b — Review size
+
+```bash
+git diff --name-only <base>...HEAD | wc -l
+```
+
+Over 30 files → stop before CI. Tell the user the count and propose a split
+(Cursor's built-in `/split-to-prs` can help). Continue only if the user accepts
+a larger PR explicitly.
+
+## Step 3 — Run local CI
+
+Skip when this `HEAD` already has a green CI run **this session** (same tree). Re-run after new commits or failures.
+
+1. Use the command from the workspace profile (`bin/ci`, `bin/ci-check`, `make ci`, etc.).
+2. Run from **repo root on the host** unless `AGENTS.md` says otherwise.
+3. Start the dev stack first if the script or docs require it.
+4. Long runs: allow enough time for Docker + full tests; use permissions if sandbox blocks Docker.
+5. **If anything failed:** stop. Do not push or open a PR unless the user asks you to fix CI.
+
+## Step 4 — If nothing broken, push the changes
+
+Only after CI exits 0:
+
+```bash
+git push -u origin HEAD
+```
+
+Use full permissions when the sandbox blocks the push. Never `--force` unless the user explicitly requests it. Never force-push to `main`/`master`.
+
+## Step 5 — Create the PR
+
+Use `gh`. Never update git config. Never use `git`/`gh` `-i` flags.
+
+**Title:** concise, matches recent PRs / commit style. Prefer under ~72 chars.
+
+**Body:**
+
+```markdown
+## Summary
+<1-3 bullets of what changed and why>
+
+## Test plan
+- [ ] <concrete verification steps>
+
+Fixes #<N>
+```
+
+**Issue link:** if the user gave `#N`, the branch/commits mention an issue, or they want a closer, put `Fixes #<N>` (or `Refs #<N>` if they asked not to auto-close). Do not invent issue numbers. If none is known, omit the keyword rather than guessing.
+
+```bash
+gh pr create --base <default-branch> --title "<title>" --body "$(cat <<'EOF'
+## Summary
+- …
+
+## Test plan
+- [ ] …
+
+Fixes #<N>
+EOF
+)"
+```
+
+Optional only if the user asks: `--draft`, `--reviewer`, `--label`, `--assignee`.
+
+If you linked an issue, comment the PR URL on it:
+
+```bash
+gh issue comment <N> --body "$(cat <<'EOF'
+PR: <pr-url>
+EOF
+)"
+```
+
+## Step 6 — Return result
+
+Reply with:
+
+- PR URL
+- Base ← head branch
+- CI outcome (command from the profile, exit code)
+- Linked issue (if any) and keyword (`Fixes` vs `Refs`)
+- Whether a new commit was created in Step 2 (yes/no + short hash/message)
+
+## Rules
+
+- **Commit first:** uncommitted shippable work is committed in Step 2 before CI
+- **Existing branch:** never create a new branch when the current one, or another branch that already has this work, can be the PR head
+- **CI is the gate:** no green local CI → no push, no PR. Do not re-run a CI that already passed for this `HEAD`
+- Use `gh` for PRs/issues; git for branch/commit inspection
+- Do not skip hooks or amend unless the user's commit rules allow it
+- Do not open a PR that includes secrets
+- Idempotent: re-running on a branch that already has a PR reports that PR (after
+  pushing new green commits) instead of opening a second one

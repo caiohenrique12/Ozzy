@@ -1,0 +1,63 @@
+# Quality gates (shared)
+
+One definition of "done" for every ozzy skill that writes code or opens a PR.
+Commands come from the **Workspace profile** (`workspace-rails.md`).
+
+## G1 — Tests green
+
+- Full suite command from the profile (e.g. `make tests`) exits **0**.
+- Every test passed; no new `skip`, no weakened assertions.
+- Coverage: if the project sets a coverage threshold (see AGENTS.md / project
+  config), the run meets it. Never lower the threshold or add coverage skips
+  to hide new code.
+- When the issue has **Acceptance criteria**, each numbered WHEN/THEN has a
+  test in the project's test framework (from AGENTS.md / project config) that
+  was written **red first**, then made green. No criterion left untested.
+
+## G2 — Lint
+
+- Autocorrect only in **write** phases: profile lint-fix command (e.g.
+  `make fix_lint`).
+- **Read-only** phases (review, audit) use a **check-only** command
+  (e.g. `make lint`, `bin/rubocop` without `-a`/`-A`). Never autocorrect while
+  reviewing.
+
+## G3 — Review size
+
+- A PR changes **at most 30 files** versus its base (tests count).
+- Count with `git diff --name-only <base>...HEAD | wc -l` after committing.
+- Over 30 → do not run CI, do not push; propose a split (Cursor's built-in
+  `/split-to-prs` can help).
+
+## G4 — Local CI
+
+- The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the
+  current `HEAD` before any push or `gh pr create`.
+
+## G5 — Git safety
+
+- Never commit on the default branch. Never `--force` / `--force-with-lease`,
+  `reset --hard`, `--no-verify`, or amend pushed commits unless the user asked
+  for that exact action.
+- Never commit secrets (`.env*`, `config/master.key`, `*.pem`, credentials,
+  tokens). Stop and warn instead.
+- Never hand-edit `db/schema.rb` (see `rails-schema-via-migrations`).
+
+## Evidence block (every write/verify subagent returns this)
+
+Do not accept "tests pass" without evidence. Subagents end with:
+
+```text
+## Evidence
+- Branch: <name> @ <short sha or "uncommitted">
+- Files changed: <n> (git diff --stat <base>... | tail -1)
+- Tests: <command> → exit <code>, <passed>/<total>, coverage <x%>
+- Lint: <command> → exit <code>
+- Criteria → tests:
+  - C1: <test path or name> (red then green)
+  - C2: …
+- Not verified / blockers: <list or "none">
+```
+
+The orchestrator re-runs **one** cheap check itself (e.g. `git diff --stat`, or
+the slice test) before moving to the next phase.
