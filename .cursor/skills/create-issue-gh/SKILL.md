@@ -29,6 +29,7 @@ Issue Progress:
 - [ ] 1. Capture the request
 - [ ] 2. Check for an existing issue
 - [ ] 3. Open questions — stop and wait when answers change scope
+- [ ] 3b. (large repos only) scout maps the code
 - [ ] 4. planner writes the plan
 - [ ] 5. Create the issue from that plan
 - [ ] 6. Return the issue URL
@@ -68,10 +69,18 @@ the request left open). Do not invent answers.
   that do not block the plan into a provisional **Assumptions** list, each marked
   `[unconfirmed]`. Pass the answers and that list to the planner verbatim.
 
+## Step 3b — optional scout (large repositories only)
+
+By default the `planner` does its own budgeted search. Run the **`scout`**
+subagent (read-only, foreground, omit Task `model`) first only when
+`git ls-files | wc -l` is above **2000** or the request spans three or more
+top-level directories; pass its `## Scout map` to the planner. Otherwise skip.
+Policy: [model-routing.md](../_reference/model-routing.md).
+
 ## Step 4 — planner writes the plan
 
 Do not write the plan yourself. Launch the **`planner`** subagent
-(read-only; fallback: Task `generalPurpose`) in the **foreground** and wait for
+(read-only; fallback: Task `generalPurpose` on the agent's pinned model) in the **foreground** and wait for
 it. File the issue only after it returns the plan.
 
 | Parameter | Value |
@@ -86,6 +95,7 @@ a launch model overrides the agent file.
 The subagent does not see this chat. Its prompt must include:
 
 - The user's requested behavior, verbatim
+- The `## Scout map` from Step 3b, only when it ran. The planner **verifies** the files it relies on and reads any gap the map reports as `Coverage: partial`
 - The title draft from Step 1
 - The **Workspace profile** (stack, test framework, how the CLI runs)
 - Answers from Step 3 and the provisional **Assumptions** list

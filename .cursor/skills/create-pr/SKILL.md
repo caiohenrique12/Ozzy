@@ -35,19 +35,20 @@ Run together:
 
 ```bash
 git status
-git diff
-git diff --staged
+git diff --stat
+git diff --staged --stat
 git branch -vv
 git rev-parse --abbrev-ref HEAD
 git rev-parse --abbrev-ref @{upstream} 2>/dev/null || true
 git log --oneline -10
 git log --oneline main..HEAD 2>/dev/null || git log --oneline master..HEAD 2>/dev/null || true
-git diff main...HEAD 2>/dev/null || git diff master...HEAD 2>/dev/null || true
+git diff --stat main...HEAD 2>/dev/null || git diff --stat master...HEAD 2>/dev/null || true
 gh repo view --json nameWithOwner,url,defaultBranchRef
 gh pr list --limit 5
 ```
 
-Detect the base branch from `defaultBranchRef`.
+Detect the base branch from `defaultBranchRef`. Stats only here; read a full diff
+only for the files you must describe in the commit or PR text.
 
 **Use the branch that already exists. Do not create another one.**
 
@@ -73,7 +74,8 @@ leave changes uncommitted.
 **Commit protocol:**
 
 1. Parallel: `git status`, `git diff` (staged + unstaged), `git log --oneline -10`
-2. Draft a concise 1–2 sentence message focused on why (match repo style)
+2. Draft a concise 1–2 sentence message focused on why (match repo style), yourself
+   — no subagent for commit text
 3. `git add` relevant paths only (never secrets)
 4. Commit via HEREDOC:
 
@@ -105,6 +107,9 @@ a larger PR explicitly.
 
 Skip when this `HEAD` already has a green CI run **this session** (same tree). Re-run after new commits or failures.
 
+0. Save the full CI output to a temp file and report only the exit code plus the
+   tail (about 60 lines) or the failing sections. Never paste or read the whole
+   log; no subagent is needed to run or read CI.
 1. Use the command from the workspace profile (`bin/ci`, `bin/ci-check`, `make ci`, etc.).
 2. Run from **repo root on the host** unless `AGENTS.md` says otherwise.
 3. Start the dev stack first if the script or docs require it.

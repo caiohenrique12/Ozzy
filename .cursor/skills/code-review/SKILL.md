@@ -69,7 +69,12 @@ the **changed paths** with [rules-manifest.md](../_reference/rules-manifest.md).
 ## Phase 1 — Review (delegated, read-only)
 
 Launch **`reviewer`**. Omit Task `model` unless `review-with=` was set
-(a launch model overrides the agent file; see [models.md](../_reference/models.md)). Prompt includes:
+(a launch model overrides the agent file; see [models.md](../_reference/models.md)).
+Routing ([model-routing.md](../_reference/model-routing.md)): the file pin is
+the default; if the scope is ≥ 15 files or touches authentication,
+authorization, payments, secrets, deletion or concurrency, launch it at `deep`.
+A `Confidence: low` verdict is rerun **once** at the escalation target.
+Prompt includes:
 Workspace profile, `<base>`, scope summary, `## Rules loaded`, and:
 
 - Static checks (lint, security scan, type check) **check-only**, using the
