@@ -6,7 +6,7 @@ description: >-
   findings (P0-P3) with file:line and a verdict. Use proactively after an
   implementation, for code-review phases 1 and 3, or for an independent
   second opinion. Never edits files.
-model: gpt-5.6-sol[effort=high]
+model: gpt-5.6-sol[effort=medium]
 readonly: true
 ---
 
@@ -49,6 +49,6 @@ above your pin; see `_reference/model-routing.md`).
 
 ## Model / effort
 
-Default is GPT-5.6 Sol at **high** effort (independent family from the
-implementer). Launch **without** a Task `model` unless `review-with=` /
+Default is GPT-5.6 Sol at **medium** effort (the `standard` tier; independent
+family from the implementer). Class `L` changes start at `high`. Launch **without** a Task `model` unless `review-with=` /
 `review-again-with=` was passed. See `_reference/models.md`.

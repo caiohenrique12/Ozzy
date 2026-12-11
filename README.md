@@ -48,8 +48,8 @@ The parent chat (the skill orchestrator) should stay on a Cursor model at **medi
 | Agent | Writes code? | Default model / effort | Used by |
 |-------|--------------|------------------------|---------|
 | `planner` | No (`readonly`) | `claude-opus-5[effort=high]` | `create-issue-gh` |
-| `implementer` | Yes | `grok-4.6[effort=high,fast=false]` (high, standard speed — Fast on Grok is 2× the token price) | `implement` (phases 1 and 2b), `code-review` fixes |
-| `reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=high]` (a different family from the implementer) | `implement` (phase 2), `code-review` |
+| `implementer` | Yes | `grok-4.6[effort=medium,fast=false]` (medium, escalates once to high on red evidence; standard speed — Fast on Grok is 2× the token price) | `implement` (phases 1 and 2b), `code-review` fixes |
+| `reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=medium]` (high for large/risky changes; a different family from the implementer) | `implement` (phase 2), `code-review` |
 | `browser-qa` | Does not edit code | `composer-2.5[fast=false]` (Composer standard; no published effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` (phase 2) |
 | `log-summarizer` | No (`readonly`) | `composer-2.5[fast=false]` | `audit`, `vps-read-only-logs` |
 | `scout` (optional) | No (`readonly`) | `grok-4.6[effort=low,fast=false]` (cheap: repo search, only in large repositories) | `create-issue-gh` |
@@ -212,6 +212,6 @@ ozzy/
 
 - **Source of truth.** Edit only in Ozzy. Model renamed? Update `_reference/models.md` only.
 - **Slash invocation.** With `disable-model-invocation`, typing `implement #42` without the slash does not trigger the skill — use `/implement #42`.
-- **Model identifiers.** The documented form uses brackets (`grok-4.6[effort=high,fast=false]`). If an id is not recognized, Cursor may fall back to the parent model **with no error**. Confirm in the picker and in [Models & Pricing](https://cursor.com/docs/models-and-pricing).
+- **Model identifiers.** The documented form uses brackets (`grok-4.6[effort=medium,fast=false]`). If an id is not recognized, Cursor may fall back to the parent model **with no error**. Confirm in the picker and in [Models & Pricing](https://cursor.com/docs/models-and-pricing).
 - **Plan and Fast.** On the Plus plan, Cursor models are fixed (Fast off, medium effort). On legacy Pro / Pro+ / Ultra, Fast is the default speed for Grok. On legacy request-based plans without Max Mode, Cursor docs say subagents may run Composer regardless of the configured `model`.
 - **Isolated checkouts.** Two writing subagents on the same checkout overwrite each other; run them one at a time, or ask for isolation (worktree) explicitly.

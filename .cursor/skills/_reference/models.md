@@ -58,8 +58,8 @@ the harness offers one.
 |-------|--------------------------------|----------------|-----|
 | Orchestrator (the skill, parent chat) | whatever you pick in the UI; prefer Cursor model, **medium** | medium | Coordinates, does not write production code. OpenAI calls `medium` the balanced default for agentic work. |
 | `planner` | `claude-opus-5[effort=high]` | high | Short, high-judgement plan (Mermaid, TDD slices, ≤30 files). OpenAI: `high` for deep planning. Anthropic: `high` thinks on most requests that benefit from it. Override with `plan-with=`. |
-| `implementer` | `grok-4.6[effort=high,fast=false]` | high, standard speed | Long TDD loop; quality of the diff matters more than first-token latency. Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
-| `reviewer` | `gpt-5.6-sol[effort=high]` | high | Independent review; OpenAI lists `high`/`xhigh` for code review and hard reasoning. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
+| `implementer` | `grok-4.6[effort=medium,fast=false]` | medium (`standard`), standard speed | Experiment: starts at `medium` and escalates once to `high` on red evidence (protocol in [model-routing.md](model-routing.md)). Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
+| `reviewer` | `gpt-5.6-sol[effort=medium]` | medium (`standard`) | Experiment: first-pass review at `medium`; class `L` and `Confidence: low` reruns use `gpt-5.6-sol[effort=high]`. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
 | `browser-qa` | `composer-2.5[fast=false]` | n/a (Composer has Fast, not a published effort ladder) | Tool-heavy UI walk; Cursor's built-in Browser subagent already uses a faster/cheaper model for noisy snapshots. Standard Composer is the cheap included-pool option (see costs below). Override with `e2e-with=` / `model=`. |
 | `log-summarizer` | `composer-2.5[fast=false]` | n/a | Structured extract + redaction, not design. Same cheap pin. |
 | `scout` (optional) | `grok-4.6[effort=low,fast=false]` | low (`cheap` tier) | Same model as the implementer at `low`, so the large-repo search stays cheap and in the included pool. Only for repositories over the size criterion in [model-routing.md](model-routing.md). |
@@ -87,7 +87,7 @@ Aliases the skills still accept (resolve to the Task slug, including brackets):
 
 | Alias | Task model slug | Pool* | Typical use |
 |-------|-----------------|-------|-------------|
-| `grok-higher` / `grok-4.6-high` | `grok-4.6[effort=high,fast=false]` | Cursor | implement (default), `deep` tier |
+| `grok-higher` / `grok-4.6-high` | `grok-4.6[effort=high,fast=false]` | Cursor | implement, `deep` tier (escalation) |
 | `grok-higher-fast` / `grok-4.6-high-fast` | `cursor-grok-4.6-high-fast` | Cursor | implement when you explicitly want Fast (2×) |
 | `grok-4.7-high` | `grok-4.7[reasoning_effort=high,fast=false]` | Cursor | log investigation note (vps-read-only-logs, Grok step), `deep` tier |
 | `grok-4.7-medium` | `grok-4.7[reasoning_effort=medium,fast=false]` | Cursor | same, `standard` tier |
@@ -102,7 +102,7 @@ Aliases the skills still accept (resolve to the Task slug, including brackets):
 | `sonnet-5-high` | `claude-sonnet-5[effort=high]` | Third-party | initial review |
 | `fable-5-high` | `claude-fable-5[effort=high]` | Third-party | review |
 | `codex` | `gpt-5.3-codex` | Third-party | alt. implementer |
-| `gpt-sol` / `gpt-sol-high` | `gpt-5.6-sol[effort=high]` | Third-party | independent review (default reviewer), `deep` tier |
+| `gpt-sol` / `gpt-sol-high` | `gpt-5.6-sol[effort=high]` | Third-party | independent review, `deep` tier |
 | `gpt-sol-medium` | `gpt-5.6-sol[effort=medium]` | Third-party | lighter review |
 
 \* **Pool:** Cursor models (Grok, Composer) come from the plan's included usage.
@@ -164,8 +164,8 @@ Documented price / quality signals (verify on the live pages; numbers move):
 
 Practical rule for ozzy: one capable model per role, with the effort that fits
 the step ([model-routing.md](model-routing.md)). Keep **planner** at `high`
-(short, judgement-heavy, third-party). Keep **implementer** and **reviewer** at
-their pinned effort and escalate once on evidence. Keep Grok at **standard
+(short, judgement-heavy, third-party). Start **implementer** and **reviewer** at
+`medium` (experiment) and escalate once to `high` on evidence. Keep Grok at **standard
 speed** (included pool, avoid 2× Fast unless you need the latency). Keep
 **browser-qa** and **log-summarizer** on **Composer standard** (included pool,
 much cheaper per token). Do not send implementation or review to a "mini"-class

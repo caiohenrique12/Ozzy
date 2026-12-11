@@ -47,8 +47,8 @@ The implementation plan already lives in the issue body (written by
 
 | Flag | Default alias | Purpose |
 |------|---------------|---------|
-| `implement-with=` | `grok-higher` (Grok 4.6 high, standard speed) | Phase 1 and 2b model — omit to use the agent frontmatter |
-| `review-with=` | `gpt-sol-high` | Phase 2 reviewer — omit to use the agent frontmatter |
+| `implement-with=` | `grok-medium` (Grok 4.6 medium, standard speed); escalation uses `grok-higher` | Phase 1 and 2b model — omit to use the agent frontmatter |
+| `review-with=` | `gpt-sol-medium`; `gpt-sol-high` for class `L` | Phase 2 reviewer — omit to use the agent frontmatter |
 | `e2e-with=` | `composer` (Composer 2.5 standard) | Phase 2 browser QA — omit to use the agent frontmatter |
 | `no-review` | off | skip the reviewer (UI verification still runs when needed) |
 | `no-pr` | off | stop after Phase 2b |
@@ -128,7 +128,7 @@ No commit and no push here.
 
 Launch the **`implementer`** subagent (fallback: Task `generalPurpose` on the agent's pinned model).
 **Do not pass a Task `model`** unless the user set `implement-with=` — a launch
-model overrides the agent file (default: Grok 4.6 high, standard speed; see
+model overrides the agent file (default: Grok 4.6 medium, standard speed; escalates once to high; see
 [models.md](../_reference/models.md)). The subagent does
 not see this chat — its prompt must contain:
 

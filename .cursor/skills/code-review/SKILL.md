@@ -36,8 +36,8 @@ Phases always run in this order; never reorder or skip except as above.
 
 | Flag | Default alias | Subagent |
 |------|---------------|----------|
-| `review-with=` | (omit → reviewer frontmatter, GPT Sol high) | `reviewer` |
-| `implement-with=` | (omit → implementer frontmatter, Grok 4.6 high standard) | `implementer` |
+| `review-with=` | (omit → reviewer frontmatter, GPT Sol medium; high for large/risky scope) | `reviewer` |
+| `implement-with=` | (omit → implementer frontmatter, Grok 4.6 medium) | `implementer` |
 | `review-again-with=` | `opus-high` (recommended override: different family, high) | `reviewer` (re-review mode) |
 | `last-round-fix=` | (omit → same implementer pin) | `implementer` |
 
