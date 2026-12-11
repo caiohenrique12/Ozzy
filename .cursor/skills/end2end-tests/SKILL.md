@@ -19,7 +19,7 @@ Read [workspace.md](../_reference/workspace.md) for dev URL, stack
 startup, and whether this repo uses Playwright, system tests, or browser-only QA.
 
 You are the **orchestrator**. Do not run the browser walkthrough yourself —
-delegate it to the **`browser-qa`** subagent (fallback: Task `generalPurpose`).
+delegate it to the **`browser-qa`** subagent (fallback: Task `generalPurpose` on the agent's pinned model).
 This skill is **read-only for code**: it never edits, commits or pushes.
 
 ## Invocation

@@ -36,8 +36,8 @@ Phases always run in this order; never reorder or skip except as above.
 
 | Flag | Default alias | Subagent |
 |------|---------------|----------|
-| `review-with=` | (omit → reviewer frontmatter, GPT Sol high) | `reviewer` |
-| `implement-with=` | (omit → implementer frontmatter, Grok 4.6 high standard) | `implementer` |
+| `review-with=` | (omit → reviewer frontmatter, GPT Sol medium; high for large/risky scope) | `reviewer` |
+| `implement-with=` | (omit → implementer frontmatter, Grok 4.6 medium) | `implementer` |
 | `review-again-with=` | `opus-high` (recommended override: different family, high) | `reviewer` (re-review mode) |
 | `last-round-fix=` | (omit → same implementer pin) | `implementer` |
 
@@ -69,7 +69,12 @@ the **changed paths** with [rules-manifest.md](../_reference/rules-manifest.md).
 ## Phase 1 — Review (delegated, read-only)
 
 Launch **`reviewer`**. Omit Task `model` unless `review-with=` was set
-(a launch model overrides the agent file; see [models.md](../_reference/models.md)). Prompt includes:
+(a launch model overrides the agent file; see [models.md](../_reference/models.md)).
+Routing ([model-routing.md](../_reference/model-routing.md)): the file pin is
+the default; if the scope is ≥ 15 files or touches authentication,
+authorization, payments, secrets, deletion or concurrency, launch it at `deep`.
+A `Confidence: low` verdict is rerun **once** at the escalation target.
+Prompt includes:
 Workspace profile, `<base>`, scope summary, `## Rules loaded`, and:
 
 - Static checks (lint, security scan, type check) **check-only**, using the

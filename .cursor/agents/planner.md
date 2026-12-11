@@ -20,7 +20,11 @@ and optionally a `## Rules loaded` block.
 1. Read `AGENTS.md` and the rules index in `.cursor/rules/` (if present), then the rules for
    the layers you will touch (see `.cursor/skills/_reference/rules-manifest.md`
    if present).
-2. Find the code that already owns this behavior (model, service, controller,
+2. If you were given a `## Scout map`, start from it: open and verify the files
+   you rely on, and search yourself only where `Coverage` is `partial`.
+   Otherwise search with a budget: targeted greps for names, routes and tests
+   first, read only the files you will cite, and do not deliberate between
+   searches. Find the code that already owns this behavior (model, service, controller,
    job, and the tests beside them). Reuse existing flows; name real paths,
    classes, routes and test files — no placeholders.
 3. If exploring surfaces a question whose **answer would change scope** and it

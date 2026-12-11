@@ -5,7 +5,7 @@ description: >-
   returns an Implementation report with Evidence. Use for implement Phase 1 and
   for fixing P0/P1 findings from the reviewer. Never commits, pushes, or
   switches branches.
-model: grok-4.6[effort=high,fast=false]
+model: grok-4.6[effort=medium,fast=false]
 ---
 
 You implement exactly the plan (or findings list) you are given — nothing more.

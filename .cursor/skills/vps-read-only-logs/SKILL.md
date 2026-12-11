@@ -14,7 +14,7 @@ metadata:
 You are the orchestrator. You fetch logs. You do not summarize them and you do not write the investigation note.
 
 1. **`log-summarizer`** (Composer 2.5 standard, frontmatter) reads the log and summarizes it.
-2. **Grok** (`grok-4.7-high-fast`) writes the markdown that explains the problem, a simulation to replicate the bug or observe the behavior, and a possible solution.
+2. **Grok** (`grok-4.7-medium`, standard speed; Fast is 2× and opt-in only) writes the markdown that explains the problem, a simulation to replicate the bug or observe the behavior, and a possible solution.
 
 Aliases live in [models.md](../_reference/models.md).
 
@@ -76,7 +76,8 @@ host details.
 
 **`log-summarizer`**: launch **without** a Task `model`. Read the log file. Return only a summary: timeline, the failing request or job, the error and stack, the lines that matter (quoted, redacted), and what the log does not prove. No root-cause essay. No markdown file.
 
-**Grok** (Task `generalPurpose`, `model: grok-4.7-high-fast`): read that summary and the application code it points at. Write `tmp/log-investigations/YYYY-MM-DD-<short-slug>.md` in the current project using [template.md](template.md). The note must explain the problem, include a simulation that shows how to replicate the bug or how to observe the behavior, and give a possible solution. Do not edit application code.
+**Grok** (Task `generalPurpose`, `model: grok-4.7-medium`; escalate once to
+`grok-4.7-high` only if the note cannot explain the log evidence): read that summary and the application code it points at. Write `tmp/log-investigations/YYYY-MM-DD-<short-slug>.md` in the current project using [template.md](template.md). The note must explain the problem, include a simulation that shows how to replicate the bug or how to observe the behavior, and give a possible solution. Do not edit application code.
 
 Redact passwords, tokens, API keys, `Authorization` headers, and database URLs before they are written. Quote log lines; do not invent lines that are not in the file.
 

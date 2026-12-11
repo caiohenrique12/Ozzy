@@ -79,7 +79,7 @@ Reuse the SSH identity and constraints from [vps-read-only-logs](../vps-read-onl
 
 ## Summarize (log-summarizer)
 
-Launch **one** `log-summarizer` subagent (fallback: Task `generalPurpose`).
+Launch **one** `log-summarizer` subagent (fallback: Task `generalPurpose` on the agent's pinned model).
 Omit Task `model` so the agent frontmatter (`composer-2.5[fast=false]`) is used.
 
 Pass:

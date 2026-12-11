@@ -36,7 +36,11 @@ Therefore:
 **Never `max` / `xhigh` as a default.** OpenAI reserves `xhigh`/`max` for cases
 where evals show a clear gain
 ([Reasoning models](https://developers.openai.com/api/docs/guides/reasoning)).
-If the user asks for `max`, substitute `high` and say so.
+`xhigh` is allowed only as the single escalation step after a `high` attempt
+produced red evidence ([model-routing.md](model-routing.md)); `max` is never
+used. If the user asks for `max`, substitute `high` and say so. Unbounded
+reasoning can also spiral on long sessions, so prefer a reasoning budget where
+the harness offers one.
 
 **Plan caveats** ([Models & Pricing](https://cursor.com/docs/models-and-pricing),
 [Grok 4.7](https://cursor.com/docs/models/grok-4-7),
@@ -54,20 +58,43 @@ If the user asks for `max`, substitute `high` and say so.
 |-------|--------------------------------|----------------|-----|
 | Orchestrator (the skill, parent chat) | whatever you pick in the UI; prefer Cursor model, **medium** | medium | Coordinates, does not write production code. OpenAI calls `medium` the balanced default for agentic work. |
 | `planner` | `claude-opus-5[effort=high]` | high | Short, high-judgement plan (Mermaid, TDD slices, ≤30 files). OpenAI: `high` for deep planning. Anthropic: `high` thinks on most requests that benefit from it. Override with `plan-with=`. |
-| `implementer` | `grok-4.6[effort=high,fast=false]` | high, standard speed | Long TDD loop; quality of the diff matters more than first-token latency. Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
-| `reviewer` | `gpt-5.6-sol[effort=high]` | high | Independent review; OpenAI lists `high`/`xhigh` for code review and hard reasoning. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
+| `implementer` | `grok-4.6[effort=medium,fast=false]` | medium (`standard`), standard speed | Experiment: starts at `medium` and escalates once to `high` on red evidence (protocol in [model-routing.md](model-routing.md)). Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
+| `reviewer` | `gpt-5.6-sol[effort=medium]` | medium (`standard`) | Experiment: first-pass review at `medium`; class `L` and `Confidence: low` reruns use `gpt-5.6-sol[effort=high]`. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
 | `browser-qa` | `composer-2.5[fast=false]` | n/a (Composer has Fast, not a published effort ladder) | Tool-heavy UI walk; Cursor's built-in Browser subagent already uses a faster/cheaper model for noisy snapshots. Standard Composer is the cheap included-pool option (see costs below). Override with `e2e-with=` / `model=`. |
 | `log-summarizer` | `composer-2.5[fast=false]` | n/a | Structured extract + redaction, not design. Same cheap pin. |
+| `scout` (optional) | `grok-4.6[effort=low,fast=false]` | low (`cheap` tier) | Same model as the implementer at `low`, so the large-repo search stays cheap and in the included pool. Only for repositories over the size criterion in [model-routing.md](model-routing.md). |
+
+## Tiers (role × tier → slug)
+
+Skills and agents speak in **tiers**; this table is the only place that maps
+them to slugs. A tier is an **effort level of the role's own model**
+(`cheap` = `low`, `standard` = `medium`, `deep` = `high`), which keeps prompt
+caching intact. Policy, complexity classes and escalation:
+[model-routing.md](model-routing.md). A tier name (`cheap`, `standard`, `deep`,
+`ceiling`) is accepted anywhere a `*-with=<alias>` flag is (for example
+`implement-with=deep`) and resolves by the role the flag controls. `ceiling` is
+the single escalation step above `high`: use it only after red evidence, only if
+the picker lists it for that model, never as a default. `max` is never used.
+
+| Role | `cheap` (low) | `standard` (medium) | `deep` (high) | `ceiling` (xhigh, evidence only) |
+|------|---------------|---------------------|---------------|----------------------------------|
+| implementer | `grok-4.6[effort=low,fast=false]` (scout only) | `grok-4.6[effort=medium,fast=false]` | `grok-4.6[effort=high,fast=false]` | `grok-4.6[effort=xhigh,fast=false]` (unverified) |
+| reviewer | not used | `gpt-5.6-sol[effort=medium]` | `gpt-5.6-sol[effort=high]` | `gpt-5.6-sol[effort=xhigh]` (unverified) |
+| planner | not used | not used | `claude-opus-5[effort=high]` | `claude-opus-5[effort=xhigh]` (unverified) |
+| log-summarizer, browser-qa | fixed: `composer-2.5[fast=false]` (Composer has no published effort ladder) | not used | not used | not used |
 
 Aliases the skills still accept (resolve to the Task slug, including brackets):
 
 | Alias | Task model slug | Pool* | Typical use |
 |-------|-----------------|-------|-------------|
-| `grok-higher` / `grok-4.6-high` | `grok-4.6[effort=high,fast=false]` | Cursor | implement (default) |
+| `grok-higher` / `grok-4.6-high` | `grok-4.6[effort=high,fast=false]` | Cursor | implement, `deep` tier (escalation) |
 | `grok-higher-fast` / `grok-4.6-high-fast` | `cursor-grok-4.6-high-fast` | Cursor | implement when you explicitly want Fast (2×) |
-| `grok-4.7-high` | `grok-4.7[reasoning_effort=high,fast=false]` | Cursor | log investigation note (vps-read-only-logs, Grok step) |
-| `grok-4.7-high-fast` | `grok-4.7-high-fast` | Cursor | same, Fast |
+| `grok-4.7-high` | `grok-4.7[reasoning_effort=high,fast=false]` | Cursor | log investigation note (vps-read-only-logs, Grok step), `deep` tier |
+| `grok-4.7-medium` | `grok-4.7[reasoning_effort=medium,fast=false]` | Cursor | same, `standard` tier |
+| `grok-4.7-high-fast` | `grok-4.7-high-fast` | Cursor | same, Fast (2×); explicit opt-in only |
 | `grok-4.5-high-fast` / `grok-fast` | `cursor-grok-4.5-high-fast` | Cursor | quick fixes (legacy alias) |
+| `grok-low` / `grok-4.6-low` | `grok-4.6[effort=low,fast=false]` | Cursor | `scout`, `cheap` tier |
+| `grok-medium` / `grok-4.6-medium` | `grok-4.6[effort=medium,fast=false]` | Cursor | implement, `standard` tier |
 | `composer` / `composer-2.5` | `composer-2.5[fast=false]` | Cursor | browser QA, log summary (cheap) |
 | `composer-2.5-fast` | `composer-2.5` | Cursor | Fast Composer (product default, ~6× token price vs standard) |
 | `opus-high` / `opus-5-high` | `claude-opus-5[effort=high]` | Third-party | plans, deep re-review |
@@ -75,7 +102,7 @@ Aliases the skills still accept (resolve to the Task slug, including brackets):
 | `sonnet-5-high` | `claude-sonnet-5[effort=high]` | Third-party | initial review |
 | `fable-5-high` | `claude-fable-5[effort=high]` | Third-party | review |
 | `codex` | `gpt-5.3-codex` | Third-party | alt. implementer |
-| `gpt-sol` / `gpt-sol-high` | `gpt-5.6-sol[effort=high]` | Third-party | independent review (default reviewer) |
+| `gpt-sol` / `gpt-sol-high` | `gpt-5.6-sol[effort=high]` | Third-party | independent review, `deep` tier |
 | `gpt-sol-medium` | `gpt-5.6-sol[effort=medium]` | Third-party | lighter review |
 
 \* **Pool:** Cursor models (Grok, Composer) come from the plan's included usage.
@@ -135,12 +162,15 @@ Documented price / quality signals (verify on the live pages; numbers move):
   faster model by default")
   ([Subagents](https://cursor.com/docs/subagents)).
 
-Practical rule for ozzy: keep **planner** and **reviewer** on a strong model
-at `high` (short, judgement-heavy, third-party). Keep **implementer** on Grok
-at `high` but **standard speed** (long loop, included pool, avoid 2× Fast
-unless you need the latency). Keep **browser-qa** and **log-summarizer** on
-**Composer standard** (included pool, much cheaper per token). Do not send
-implementation or review to a "mini"-class model without measuring retries.
+Practical rule for ozzy: one capable model per role, with the effort that fits
+the step ([model-routing.md](model-routing.md)). Keep **planner** at `high`
+(short, judgement-heavy, third-party). Start **implementer** and **reviewer** at
+`medium` (experiment) and escalate once to `high` on evidence. Keep Grok at **standard
+speed** (included pool, avoid 2× Fast unless you need the latency). Keep
+**browser-qa** and **log-summarizer** on **Composer standard** (included pool,
+much cheaper per token). Do not send implementation or review to a "mini"-class
+model without measuring retries, and do not add subagents for work the
+orchestrator can do in a few tool calls.
 
 > Slugs and bracket names drift. Confirm in the Cursor model picker and
 > [Models & Pricing](https://cursor.com/docs/models-and-pricing) before relying

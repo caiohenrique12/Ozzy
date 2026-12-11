@@ -47,19 +47,26 @@ The implementation plan already lives in the issue body (written by
 
 | Flag | Default alias | Purpose |
 |------|---------------|---------|
-| `implement-with=` | `grok-higher` (Grok 4.6 high, standard speed) | Phase 1 and 2b model — omit to use the agent frontmatter |
-| `review-with=` | `gpt-sol-high` | Phase 2 reviewer — omit to use the agent frontmatter |
+| `implement-with=` | `grok-medium` (Grok 4.6 medium, standard speed); escalation uses `grok-higher` | Phase 1 and 2b model — omit to use the agent frontmatter |
+| `review-with=` | `gpt-sol-medium`; `gpt-sol-high` for class `L` | Phase 2 reviewer — omit to use the agent frontmatter |
 | `e2e-with=` | `composer` (Composer 2.5 standard) | Phase 2 browser QA — omit to use the agent frontmatter |
 | `no-review` | off | skip the reviewer (UI verification still runs when needed) |
 | `no-pr` | off | stop after Phase 2b |
 
-Resolve every alias in [models.md](../_reference/models.md). Unknown alias →
-stop and list valid aliases. **Never** a max-effort variant.
+Resolve every alias in [models.md](../_reference/models.md); a tier name
+(`cheap`, `standard`, `deep`) is accepted and resolves by the flag's role.
+Unknown alias → stop and list valid aliases. **Never** a max-effort variant.
+
+**Routing** ([model-routing.md](../_reference/model-routing.md)): each agent
+runs at its pinned effort; escalate **once**, one effort step up, only on red
+evidence (never `max`; `xhigh` only after a `high` attempt failed). A
+`Complexity: L` plan starts the reviewer at `deep`. Explicit `*-with=` flags
+always win over routing.
 
 ```text
 implement #42
-→ Phase 0 → branch → implementer (grok-higher-fast)
-  → [reviewer (gpt-sol) ∥ browser-qa (composer standard)] → fix round? → PR
+→ Phase 0 → branch → implementer (pinned effort)
+  → [reviewer ∥ browser-qa (composer standard)] → fix round? → PR
 ```
 
 ## Phase 0 — Issue + rules gate (mandatory)
@@ -93,6 +100,7 @@ implement #42
    - Assumptions: <list or none>
    - Out of scope: <plan's Out of scope>
    - E2E needed: yes | no (from the plan)
+   - Complexity: S | M | L (classify from the plan with [model-routing.md](../_reference/model-routing.md); no extra LLM call)
    ```
 
 4. **Rules:** follow [rules-manifest.md](../_reference/rules-manifest.md)
@@ -118,9 +126,9 @@ No commit and no push here.
 
 ## Phase 1 — Implement (delegated)
 
-Launch the **`implementer`** subagent (fallback: Task `generalPurpose`).
+Launch the **`implementer`** subagent (fallback: Task `generalPurpose` on the agent's pinned model).
 **Do not pass a Task `model`** unless the user set `implement-with=` — a launch
-model overrides the agent file (default: Grok 4.6 high, standard speed; see
+model overrides the agent file (default: Grok 4.6 medium, standard speed; escalates once to high; see
 [models.md](../_reference/models.md)). The subagent does
 not see this chat — its prompt must contain:
 
@@ -141,8 +149,10 @@ not see this chat — its prompt must contain:
 **After Phase 1 (you):** check the Evidence block (exit codes, coverage, file
 count, criterion → test). Run `git diff --stat <base>...` yourself. Missing
 evidence, a criterion without a test, or a red suite → resume the same
-subagent once with the gap; still red → stop and report. Map changes to
-slices (done / partial / N/A).
+subagent once with the gap; still red → **escalate once**: relaunch the
+`implementer` at the escalation target (one effort step above its pin,
+resolved in models.md) with a short summary of what failed and the failing output; still red → stop and
+report. Map changes to slices (done / partial / N/A).
 
 ## Phase 2 — Verify (parallel, read-only)
 
@@ -160,13 +170,19 @@ reuse a running stack) and prepare the clean state yourself (see
 must already have added automated E2E tests with the project's E2E tool
 (see the Workspace profile).
 
+Re-check the class before launching: if the diff has ≥ 15 files or touches an
+authentication, authorization, payments, secrets, deletion or concurrency area
+that the plan did not mention, treat the change as `L` (reviewer at `deep`).
+A `Confidence: low` review is rerun **once** at the escalation target; do not
+rerun twice.
+
 Skip `browser-qa` with a stated reason when the change is backend-only and
 integration tests cover the acceptance criteria.
 
 ## Phase 2b — Fix round (max 1)
 
 Only when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
-**FAIL**. Launch `implementer` again with the findings list only (P0 then
+**FAIL**. Launch `implementer` (same effort as Phase 1; at the escalation target if Phase 1 already escalated) again with the findings list only (P0 then
 P1; P2/P3 listed as "optional, skip unless trivial"). Same constraints and
 Evidence. Do not launch another review unless the user asks; list anything
 still open in the PR body under **Known follow-ups**.

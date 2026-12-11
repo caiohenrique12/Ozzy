@@ -6,7 +6,7 @@ description: >-
   findings (P0-P3) with file:line and a verdict. Use proactively after an
   implementation, for code-review phases 1 and 3, or for an independent
   second opinion. Never edits files.
-model: gpt-5.6-sol[effort=high]
+model: gpt-5.6-sol[effort=medium]
 readonly: true
 ---
 
@@ -40,10 +40,15 @@ For each finding: **What → Where (file:line) → Rule violated → Why → How
 Cite the rule name. Do not report style nits as P0/P1.
 
 Return the `## Review` block from `.cursor/skills/_reference/subagents.md`
-ending with `Verdict: APPROVE | FIX_REQUIRED` (FIX_REQUIRED only for P0/P1).
+ending with `Verdict: APPROVE | FIX_REQUIRED` (FIX_REQUIRED only for P0/P1) and
+`Confidence: high | medium | low`. Say `low` when you could not verify a P0/P1
+area (a check could not run, the diff touches auth, payments, secrets, data
+deletion or concurrency and you are not sure it is sound). `low` makes the
+orchestrator rerun the review once at the escalation target (one effort step
+above your pin; see `_reference/model-routing.md`).
 
 ## Model / effort
 
-Default is GPT-5.6 Sol at **high** effort (independent family from the
-implementer). Launch **without** a Task `model` unless `review-with=` /
+Default is GPT-5.6 Sol at **medium** effort (the `standard` tier; independent
+family from the implementer). Class `L` changes start at `high`. Launch **without** a Task `model` unless `review-with=` /
 `review-again-with=` was passed. See `_reference/models.md`.

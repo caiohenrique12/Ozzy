@@ -32,7 +32,8 @@ Commands come from the **Workspace profile** (`workspace.md`).
 ## G4 — Local CI
 
 - The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the
-  current `HEAD` before any push or `gh pr create`.
+  current `HEAD` before any push or `gh pr create`. Save the output to a temp
+  file and read only the exit code, the tail and the failing sections.
 
 ## G5 — Git safety
 
