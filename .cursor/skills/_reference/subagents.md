@@ -4,11 +4,18 @@ Custom subagents live in `ozzy/.cursor/agents/` and are synced next to the skill
 (`make sync`, `make install-personal`). Docs:
 https://cursor.com/docs/context/subagents
 
+`bugbot` and `security-review` are Cursor product subagents. They have no file
+under `.cursor/agents/`. Launch them with no Task `model`. Their prompt is the
+fixed shape in [code-review/SKILL.md](../code-review/SKILL.md) (repository path
+and diff mode only). They do not receive the rules block.
+
 | Subagent | Writes? | Default model (frontmatter) | Effort / speed | Used by |
 |----------|---------|-----------------------------|----------------|---------|
 | `planner` | no (`readonly`) | `claude-opus-5[effort=high]` | high | `create-issue-gh`, `fix` (class `L` or low confidence) |
 | `implementer` | yes | `grok-4.6[effort=medium,fast=false]` | medium (`standard`); high on escalation | `implement` Phase 1, review fixes, `fix` (class `M`/`L`) |
 | `reviewer` | no (`readonly`) | `gpt-5.6-sol[effort=medium]` | medium (`standard`); high for class `L`; different family | `implement` Phase 2, `code-review`, `fix` (class `M`/`L`) |
+| `bugbot` | no (Cursor built-in) | Cursor assigns it | n/a | `code-review` phases 1 and 3, parallel with `reviewer` |
+| `security-review` | no (Cursor built-in) | Cursor assigns it | n/a | `code-review` phases 1 and 3, parallel with `reviewer` |
 | `browser-qa` | no code edits | `composer-2.5[fast=false]` | Composer standard (no effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` Phase 2 |
 | `log-summarizer` | no (`readonly`) | `composer-2.5[fast=false]` | Composer standard | `audit`, `vps-read-only-logs` |
 | `scout` (optional) | no (`readonly`) | `grok-4.6[effort=low,fast=false]` | low (`cheap`) | `create-issue-gh`, only in large repositories |
@@ -28,7 +35,8 @@ Tier policy, complexity classes and escalation: [model-routing.md](model-routing
    profile, Issue summary / scope, and `## Rules loaded` block verbatim.
 2. **Only read-only subagents run in parallel** on the same checkout. Two
    writers on one checkout overwrite each other. Writers run one at a time
-   (or each in its own worktree — ask for isolation explicitly).
+   (or each in its own worktree — ask for isolation explicitly). `code-review`
+   launches `reviewer`, `bugbot`, and `security-review` in one message.
 3. **Fresh eyes:** the reviewer never sees the implementer's reasoning — only
    the diff, the plan and the rules. Prefer a different model family.
 4. **Handoff contract:** every subagent ends with its section from
@@ -71,6 +79,12 @@ Assumptions … Out of scope), nothing else.
 - Verdict: APPROVE | FIX_REQUIRED
 - Confidence: high | medium | low   (low = could not verify a P0/P1 area; triggers one rerun at the escalation target)
 ```
+
+**bugbot** → a markdown table with columns Severity, Location (`file:line`),
+Finding, or the line `Bugbot found no bugs`. An empty diff is one sentence and
+no table.
+
+**security-review** → the same table, or the line `Security review found no issues`.
 
 **browser-qa** → the report template in `end2end-tests/SKILL.md`
 (per-journey PASS / FAIL / BLOCKED + evidence + Overall).

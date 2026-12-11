@@ -43,8 +43,8 @@ standard (see models.md).
 | Diagnose a failure (`fix` Phase 1: reproduce, read the log tail) | none (tool calls) | the orchestrator |
 | Write the implementation plan | `deep` | `planner` |
 | Implement a slice with TDD | `standard`, escalate once | `implementer` |
-| Review a diff | `standard`; `deep` for class `L` | `reviewer` |
-| Re-review after fixes | `deep` | `reviewer` |
+| Review a diff | `standard`; `deep` for class `L` | `reviewer`. `code-review` also launches Cursor `bugbot` and `security-review` in the same message (their models, no `review-with=`) |
+| Re-review after fixes | `deep` | `reviewer`, and in `code-review` the same parallel `bugbot` and `security-review` |
 | Investigation note from a log summary | `standard`, escalate once | Task on the models.md alias |
 
 Rules of thumb:
