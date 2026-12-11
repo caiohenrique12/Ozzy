@@ -40,5 +40,17 @@ for f in "$OZZY_ROOT"/.cursor/agents/*.md; do
   check_file "$f" "$(basename "$f" .md)"
 done
 
+# every agent `model:` pin must appear in the models.md defaults table, so the
+# frontmatter and the policy cannot drift apart silently
+models_md="$OZZY_ROOT/.cursor/skills/_reference/models.md"
+for f in "$OZZY_ROOT"/.cursor/agents/*.md; do
+  [[ -e "$f" ]] || continue
+  pin="$(frontmatter "$f" | sed -n 's/^model:[[:space:]]*//p' | head -1)"
+  [[ -z "$pin" || "$pin" == "inherit" ]] && continue
+  if ! grep -qF "\`$pin\`" "$models_md"; then
+    echo "FAIL $f: model pin '$pin' not listed in _reference/models.md"; fail=1
+  fi
+done
+
 if [[ $fail -eq 0 ]]; then echo "ok: skills and agents valid"; fi
 exit $fail

@@ -11,6 +11,7 @@ https://cursor.com/docs/context/subagents
 | `reviewer` | no (`readonly`) | `gpt-5.6-sol[effort=high]` | high; different family | `implement` Phase 2, `code-review` |
 | `browser-qa` | no code edits | `composer-2.5[fast=false]` | Composer standard (no effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` Phase 2 |
 | `log-summarizer` | no (`readonly`) | `composer-2.5[fast=false]` | Composer standard | `audit`, `vps-read-only-logs` |
+| `scout` (optional) | no (`readonly`) | `grok-4.6[effort=low,fast=false]` | low (`cheap`) | `create-issue-gh`, only in large repositories |
 
 **Launch rule** (see [models.md](models.md)): launch **without** a Task `model`
 so the frontmatter pin (model + effort) is used. Only name a model at launch
@@ -19,6 +20,7 @@ the file. The parent chat (orchestrator) should stay on a Cursor model at
 **medium** effort; it does not write production code.
 
 Rationale and sources: [models.md](models.md) ("Why cheaper models…").
+Tier policy, complexity classes and escalation: [model-routing.md](model-routing.md).
 
 ## Rules for the orchestrator (the skill)
 
@@ -33,7 +35,14 @@ Rationale and sources: [models.md](models.md) ("Why cheaper models…").
    "Handoff blocks" below. The orchestrator checks it before the next phase.
 5. **Bounded loops:** at most one fix round after review (two only for
    `code-review` full mode). Never loop until "perfect".
-6. Subagents never commit, push, open PRs or touch GitHub — the orchestrator
+6. **Right-sized effort, escalate on evidence:** each agent runs at the effort
+   pinned in its file; the orchestrator escalates **once**, one effort step up,
+   on red evidence or low reviewer confidence
+   ([model-routing.md](model-routing.md)). Do not spawn a subagent for a task
+   that is a few tool calls (CI output, commit messages, PR bodies stay with the
+   orchestrator). A `generalPurpose` fallback runs on the agent's pinned model,
+   never the parent's.
+7. Subagents never commit, push, open PRs or touch GitHub — the orchestrator
    does, after the gates in `quality-gates.md`.
 
 ## Handoff blocks
@@ -60,10 +69,15 @@ Assumptions … Out of scope), nothing else.
 - P1: …
 - P2/P3: (count only unless asked)
 - Verdict: APPROVE | FIX_REQUIRED
+- Confidence: high | medium | low   (low = could not verify a P0/P1 area; triggers one rerun at the escalation target)
 ```
 
 **browser-qa** → the report template in `end2end-tests/SKILL.md`
 (per-journey PASS / FAIL / BLOCKED + evidence + Overall).
+
+**scout** → the `## Scout map` block (Coverage, Owners, Callers, Tests,
+Related rules, Surprises). `Coverage: partial` means the planner must read the
+gap itself.
 
 **log-summarizer** → Timeline, failing request/job, error, key lines (redacted),
 gaps. No root-cause essay, no files written.

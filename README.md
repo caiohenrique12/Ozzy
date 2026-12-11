@@ -52,6 +52,11 @@ The parent chat (the skill orchestrator) should stay on a Cursor model at **medi
 | `reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=high]` (a different family from the implementer) | `implement` (phase 2), `code-review` |
 | `browser-qa` | Does not edit code | `composer-2.5[fast=false]` (Composer standard; no published effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` (phase 2) |
 | `log-summarizer` | No (`readonly`) | `composer-2.5[fast=false]` | `audit`, `vps-read-only-logs` |
+| `scout` (optional) | No (`readonly`) | `grok-4.6[effort=low,fast=false]` (cheap: repo search, only in large repositories) | `create-issue-gh` |
+
+### Model routing
+
+One capable model per role, with the effort that fits the step. Mechanical work runs at `low`, normal work at `medium`, planning and risky changes at `high`; escalation is a single step up and only on red evidence, and `max` is never used. Extra subagents are the exception: CI output, commit messages and PR bodies stay with the orchestrator, and the optional `scout` is for large repositories only. `_reference/models.md` is the only file that maps tiers to model slugs. Policy, complexity classes (S/M/L), escalation and the measuring protocol: `.cursor/skills/_reference/model-routing.md`.
 
 Aliases, usage pools (Cursor vs third-party), and the effort ceiling (**high**; `max` / `xhigh` are not the default) live in `.cursor/skills/_reference/models.md`. Cursor docs: [Subagents](https://cursor.com/docs/subagents).
 
@@ -179,6 +184,7 @@ ozzy/
         rules-manifest.md
         models.md
         subagents.md
+        model-routing.md
       implement/SKILL.md, pr.md
       create-issue-gh/
       create-pr/
@@ -194,6 +200,7 @@ ozzy/
       reviewer.md
       browser-qa.md
       log-summarizer.md
+      scout.md
   hooks/ozzy-guard.sh
   hooks/hooks.json.example
   scripts/                        # sync, link, check
