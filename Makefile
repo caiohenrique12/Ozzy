@@ -1,4 +1,4 @@
-.PHONY: help install-personal sync check install-hooks
+.PHONY: help install-personal sync check install-hooks test-hooks
 
 OZZY_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SKILLS_SRC := $(OZZY_ROOT)/.cursor/skills
@@ -12,7 +12,8 @@ help:
 	@echo "  make install-personal     Symlink skills (+ _reference) to ~/.cursor/skills/ and agents to ~/.cursor/agents/"
 	@echo "  make sync PROJECT=path    Install skills + agents into PROJECT/.cursor/"
 	@echo "  make sync PROJECT=path LINK=1   Use symlinks instead of rsync copy"
-	@echo "  make install-hooks PROJECT=path Copy the ozzy-guard hook into PROJECT/.cursor/"
+	@echo "  make install-hooks PROJECT=path Install the ozzy hooks (guard + push lock) into PROJECT"
+	@echo "  make test-hooks           Run the guard / push-lock tests in a temp git repo"
 	@echo "  make check                Validate SKILL.md / agent frontmatter and relative links"
 	@echo ""
 	@echo "To symlink into a single project (keeps other project agents):"
@@ -42,15 +43,10 @@ sync: check
 
 install-hooks:
 	@test -n "$(PROJECT)" || (echo "Usage: make install-hooks PROJECT=/path/to/project" && exit 1)
-	@mkdir -p "$(PROJECT)/.cursor/hooks"
-	@cp -f "$(OZZY_ROOT)/hooks/ozzy-guard.sh" "$(PROJECT)/.cursor/hooks/ozzy-guard.sh"
-	@chmod +x "$(PROJECT)/.cursor/hooks/ozzy-guard.sh"
-	@if [ -f "$(PROJECT)/.cursor/hooks.json" ]; then \
-		echo "$(PROJECT)/.cursor/hooks.json exists — merge hooks/hooks.json.example by hand"; \
-	else \
-		cp "$(OZZY_ROOT)/hooks/hooks.json.example" "$(PROJECT)/.cursor/hooks.json"; \
-		echo "created $(PROJECT)/.cursor/hooks.json"; \
-	fi
+	@$(OZZY_ROOT)/scripts/install-hooks.sh "$(PROJECT)"
+
+test-hooks:
+	@bash $(OZZY_ROOT)/scripts/test-hooks.sh
 
 check:
 	@bash $(OZZY_ROOT)/scripts/check-skills.sh

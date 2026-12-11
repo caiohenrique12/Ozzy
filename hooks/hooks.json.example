@@ -4,8 +4,15 @@
     "beforeShellExecution": [
       {
         "command": ".cursor/hooks/ozzy-guard.sh",
-        "timeout": 5,
-        "matcher": "schema\\.rb|structure\\.sql|LOGS_SSH|git (push|reset|clean|commit)|db:(drop|reset|purge|schema:load)"
+        "timeout": 10,
+        "failClosed": true,
+        "matcher": "git|gh |schema\\.rb|structure\\.sql|LOGS_SSH|db:(drop|reset|purge|schema:load)"
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": ".cursor/hooks/ozzy-guard.sh",
+        "timeout": 10
       }
     ]
   }

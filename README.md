@@ -22,6 +22,7 @@ Skills with `disable-model-invocation: true` **run only when you type the `/` co
 |-------|--------------|---------------|
 | `create-issue-gh` | Opens a GitHub issue with `gh`. Asks and waits first when answers would change scope. The body is the implementation plan (Approach, diagrams, TDD-ordered slices, When/Then acceptance criteria, Assumptions, tests, risks, out of scope) — the input contract for `implement`. | `/create-issue-gh` only |
 | `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → at most one fix round → PR with green local CI. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
 | `create-pr` | Commits shippable work, requires at most 30 files and green local CI, pushes, and opens the PR with `gh`. | `/create-pr` only |
 | `code-review` | Orchestrates review → fix → re-review → last-round fix via subagents. Pass `read-only` for findings only, with no file edits. | Automatic or `/code-review` |
 | `browser-verify-changes` | UI smoke of the diff in the browser MCP, against the workspace dev stack. For from-scratch journeys with a database reset, use `end2end-tests`. | Automatic or `/browser-verify-changes` |
@@ -47,9 +48,9 @@ The parent chat (the skill orchestrator) should stay on a Cursor model at **medi
 
 | Agent | Writes code? | Default model / effort | Used by |
 |-------|--------------|------------------------|---------|
-| `planner` | No (`readonly`) | `claude-opus-5[effort=high]` | `create-issue-gh` |
-| `implementer` | Yes | `grok-4.6[effort=medium,fast=false]` (medium, escalates once to high on red evidence; standard speed — Fast on Grok is 2× the token price) | `implement` (phases 1 and 2b), `code-review` fixes |
-| `reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=medium]` (high for large/risky changes; a different family from the implementer) | `implement` (phase 2), `code-review` |
+| `planner` | No (`readonly`) | `claude-opus-5[effort=high]` | `create-issue-gh`, `fix` (L or low confidence) |
+| `implementer` | Yes | `grok-4.6[effort=medium,fast=false]` (medium, escalates once to high on red evidence; standard speed — Fast on Grok is 2× the token price) | `implement` (phases 1 and 2b), `code-review` fixes, `fix` (M/L) |
+| `reviewer` | No (`readonly`) | `gpt-5.6-sol[effort=medium]` (high for large/risky changes; a different family from the implementer) | `implement` (phase 2), `code-review`, `fix` (M/L) |
 | `browser-qa` | Does not edit code | `composer-2.5[fast=false]` (Composer standard; no published effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` (phase 2) |
 | `log-summarizer` | No (`readonly`) | `composer-2.5[fast=false]` | `audit`, `vps-read-only-logs` |
 | `scout` (optional) | No (`readonly`) | `grok-4.6[effort=low,fast=false]` (cheap: repo search, only in large repositories) | `create-issue-gh` |
@@ -109,9 +110,21 @@ Or point the project's `.cursor/skills` at the Ozzy tree (an existing skills dir
 ./scripts/link-project-skills.sh ~/projects/my-project
 ```
 
-### Optional safety hook
+### Push lock and safety hook
 
-`hooks/ozzy-guard.sh` is a `beforeShellExecution` hook ([docs](https://cursor.com/docs/hooks)). It **denies** shell writes to the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`) and non-read-only commands on the logs host; it **asks** before a force-push, `reset --hard`, `clean -f`, `--no-verify`, and database wipes with a production env marker (`RAILS_ENV=production`, `NODE_ENV=production`, `APP_ENV=production`, `ENVIRONMENT=production`) or `DISABLE_DATABASE_ENVIRONMENT_CHECK`. If the project already has `.cursor/hooks.json`, the Makefile tells you to merge `hooks/hooks.json.example` by hand.
+**Push lock (G6).** Telling a model "run the tests before you push" is a request; the lock makes it a rule. `hooks/ozzy-guard.sh` (a Cursor `beforeShellExecution` hook, [docs](https://cursor.com/docs/hooks)) **denies** `git push` and `gh pr create` unless the committed, clean `HEAD` has a marker written by `hooks/ozzy-verify.sh run`. That script runs the project's unit command, then its e2e command (or records an explicit reason to skip e2e), and writes `.git/ozzy/verified-<sha>` only when everything exits 0 and the tree is unchanged. A new commit, an amend or a dirty tree invalidates the marker. The `fix`, `implement` and `create-pr` skills run the script; the hook is what guarantees nothing else gets through.
+
+```bash
+make install-hooks PROJECT=~/projects/my-project   # Cursor hook + git pre-push hook
+mkdir -p ~/projects/my-project/.ozzy && cp hooks/verify.env.example ~/projects/my-project/.ozzy/verify.env   # optional: pin the commands
+make test-hooks                                    # run the lock's tests in a temp repo
+```
+
+- **Second layer:** `hooks/pre-push` is a plain git hook that applies the same check to every pushed tip, so a push from a terminal or a script is gated too. A human can bypass it once with `OZZY_SKIP_GATE=1 git push`; the guard denies that variable (and `core.hooksPath`, and shell writes to `.git/ozzy` / `.git/hooks`) when an agent tries it.
+- **Pinned commands:** `.ozzy/verify.env` (`OZZY_UNIT_CMD`, `OZZY_E2E_CMD`, `OZZY_E2E_REQUIRED=1`) overrides whatever an agent passes, so a run cannot be "verified" with `true`.
+- **Limits:** it stops mistakes, not a determined agent (a script can still forge a file); the hook sees only shell commands and MCP calls made through Cursor; `beforeShellExecution` fails open on a crash or timeout unless `failClosed: true`, which the example sets. The GitHub MCP write tools (`push_files`, `create_or_update_file`, `create_pull_request`, …) cannot be checked against local `HEAD`, so the guard asks the human.
+
+**Safety rules.** The same guard **denies** shell writes to the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`) and non-read-only commands on the logs host; it **asks** before a force-push, `reset --hard`, `clean -f`, `--no-verify`, and database wipes with a production env marker (`RAILS_ENV=production`, `NODE_ENV=production`, `APP_ENV=production`, `ENVIRONMENT=production`) or `DISABLE_DATABASE_ENVIRONMENT_CHECK`. If the project already has `.cursor/hooks.json`, the Makefile tells you to merge `hooks/hooks.json.example` by hand.
 
 ### Production logs (SSH)
 
@@ -142,7 +155,8 @@ On the remote host, only `docker ps` and `docker logs` are allowed (no `sudo`, `
 | `make install-personal` | Runs `check` and symlinks into `~/.cursor/skills` and `~/.cursor/agents` |
 | `make sync PROJECT=path` | Runs `check` and installs skills + agents into `PROJECT/.cursor/` (copy) |
 | `make sync PROJECT=path LINK=1` | Same, with symlinks |
-| `make install-hooks PROJECT=path` | Copies `ozzy-guard.sh` and, if missing, `hooks.json` |
+| `make install-hooks PROJECT=path` | Copies `ozzy-guard.sh` and `ozzy-verify.sh`, creates `hooks.json` if missing, installs the git `pre-push` hook if none exists |
+| `make test-hooks` | Runs `scripts/test-hooks.sh`: guard decisions, verify script and the real pre-push hook in a temp repo |
 
 `install-personal` and `sync` run `make check` first. Edit skills only in Ozzy and reinstall if needed.
 
@@ -153,7 +167,7 @@ On the remote host, only `docker ps` and `docker logs` are allowed (no `sudo`, `
 - `rsync`, for `make sync` without `LINK=1`
 - [GitHub CLI](https://cli.github.com/) (`gh`) authenticated, for `create-issue-gh`, `implement`, and `create-pr`
 - In the target app: `AGENTS.md` and `Makefile` (skills build the *Workspace profile* from these, plus `.cursor/rules/` and compose). Tests, lint, CI, and the dev URL come from there
-- For the hook: `python3` helps parse the JSON input (without it, the script matches against the raw JSON)
+- For the hook: `python3` helps parse the JSON input (without it, the script matches against the raw JSON); `make test-hooks` needs it
 - For production logs: a read-only SSH key and `LOGS_SSH_TARGET` / `LOGS_SSH_KEY` in `.env` or the environment
 
 ## Quality gates
@@ -167,6 +181,7 @@ One definition of "done" for every skill that writes code or opens a PR. Command
 | **G3 — Size** | The PR changes **at most 30 files** versus its base (tests count). Over that: do not run CI, do not push; suggest a split (Cursor's `/split-to-prs` can help). |
 | **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. |
 | **G5 — Git** | No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`). |
+| **G6 — Verified HEAD** | Before `git push` / `gh pr create`, the committed, clean `HEAD` carries a marker from `ozzy-verify.sh run`: unit exit 0 and e2e exit 0 (or a recorded reason to skip). Enforced by the Cursor hook and the git `pre-push` hook (see *Push lock*). |
 
 Every subagent that writes or verifies returns an **Evidence** block (branch, files, test command → exit code, coverage, lint, criterion → test). The orchestrator checks it and still runs one cheap check before the next phase.
 
@@ -186,6 +201,7 @@ ozzy/
         subagents.md
         model-routing.md
       implement/SKILL.md, pr.md
+      fix/
       create-issue-gh/
       create-pr/
       code-review/          # + anti-patterns.md
@@ -201,9 +217,12 @@ ozzy/
       browser-qa.md
       log-summarizer.md
       scout.md
-  hooks/ozzy-guard.sh
+  hooks/ozzy-guard.sh             # Cursor hook: safety rules + push lock
+  hooks/ozzy-verify.sh            # runs unit + e2e, writes the verified-HEAD marker
+  hooks/pre-push                  # git hook: same lock outside Cursor
   hooks/hooks.json.example
-  scripts/                        # sync, link, check
+  hooks/verify.env.example
+  scripts/                        # sync, link, check, install-hooks, test-hooks
   Makefile
   README.md
 ```

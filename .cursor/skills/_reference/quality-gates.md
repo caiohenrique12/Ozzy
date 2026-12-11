@@ -44,6 +44,23 @@ Commands come from the **Workspace profile** (`workspace.md`).
   tokens). Stop and warn instead.
 - Never hand-edit the generated schema file, e.g. `db/schema.rb` or `db/structure.sql` (see `schema-via-migrations`).
 
+## G6 — Verified HEAD (push lock)
+
+- Before any `git push` or `gh pr create`, the **committed, clean** `HEAD` must
+  carry a marker written by `.cursor/hooks/ozzy-verify.sh run`: the profile's unit
+  command exited 0, and the e2e command exited 0 **or** e2e was skipped with a
+  recorded reason (`--no-e2e '<reason>'`; allowed only when the change cannot affect
+  a user journey, or the profile has no automated e2e).
+- The marker is bound to one SHA and its tree. A new commit, an amend, or any
+  uncommitted change invalidates it: run the gate again.
+- Enforced, not requested: `ozzy-guard.sh` (Cursor hook) denies the push without a
+  marker, and the optional git `pre-push` hook does the same outside Cursor.
+  `.ozzy/verify.env` can pin the commands and forbid skipping e2e
+  (`OZZY_E2E_REQUIRED=1`). Never write `.git/ozzy/*` by hand; never set
+  `OZZY_SKIP_GATE` (a human-only bypass).
+- G6 is separate from G4: the local CI script can be green and still leave `HEAD`
+  unverified if nobody ran the gate on this exact commit.
+
 ## Evidence block (every write/verify subagent returns this)
 
 Do not accept "tests pass" without evidence. Subagents end with:

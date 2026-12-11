@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ozzy-pre-push — second layer of the push lock, for pushes that do not go through
+# the Cursor hook (a terminal, a script, `make deploy`, another tool).
+# Git passes "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin.
+# Every pushed tip needs a marker written by .cursor/hooks/ozzy-verify.sh.
+# A human can bypass it once with: OZZY_SKIP_GATE=1 git push
+[[ "${OZZY_SKIP_GATE:-}" == "1" ]] && exit 0
+
+top="$(git rev-parse --show-toplevel)" || exit 0
+verify="$top/.cursor/hooks/ozzy-verify.sh"
+if [[ ! -x "$verify" ]]; then
+  echo "ozzy-pre-push: $verify not found; push gate skipped (run make install-hooks)." >&2
+  exit 0
+fi
+cd "$top" || exit 0
+
+bad=0
+while read -r lref lsha rref rsha; do
+  [[ -z "${lsha:-}" || "$lsha" =~ ^0+$ ]] && continue   # branch deletion
+  [[ "$lref" == refs/tags/* ]] && continue
+  if ! reason="$("$verify" check "$lsha" 2>&1)"; then
+    echo "ozzy-pre-push: push of ${lref} blocked: $reason" >&2
+    echo "  Run: .cursor/hooks/ozzy-verify.sh run --unit '<cmd>' --e2e '<cmd>' (or --no-e2e '<reason>')" >&2
+    bad=1
+  fi
+done
+exit $bad
