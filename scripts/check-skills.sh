@@ -3,6 +3,7 @@
 # - every SKILL.md has frontmatter with `name` (== folder name) and `description`
 # - every .cursor/agents/*.md has `name` and `description`
 # - relative markdown links inside skills point to existing files
+# - hook scripts parse (bash -n) and hooks.json.example is valid JSON
 set -uo pipefail
 
 OZZY_ROOT="${OZZY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -51,6 +52,15 @@ for f in "$OZZY_ROOT"/.cursor/agents/*.md; do
     echo "FAIL $f: model pin '$pin' not listed in _reference/models.md"; fail=1
   fi
 done
+
+for f in "$OZZY_ROOT"/hooks/*.sh "$OZZY_ROOT"/hooks/pre-push "$OZZY_ROOT"/scripts/*.sh; do
+  [[ -e "$f" ]] || continue
+  bash -n "$f" 2>/dev/null || { echo "FAIL $f: bash syntax error"; fail=1; }
+done
+if command -v python3 >/dev/null 2>&1 && [[ -f "$OZZY_ROOT/hooks/hooks.json.example" ]]; then
+  python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$OZZY_ROOT/hooks/hooks.json.example" 2>/dev/null \
+    || { echo "FAIL hooks/hooks.json.example: invalid JSON"; fail=1; }
+fi
 
 if [[ $fail -eq 0 ]]; then echo "ok: skills and agents valid"; fi
 exit $fail
