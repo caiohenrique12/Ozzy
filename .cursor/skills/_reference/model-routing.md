@@ -40,6 +40,7 @@ standard (see models.md).
 | Browser walk-throughs | fixed Composer standard | `browser-qa` |
 | Run CI / lint / tests and read the result | none (no LLM step) | the orchestrator, reading only the tail and failing sections of the saved log |
 | Write commit messages and PR text | none (short output) | the orchestrator |
+| Diagnose a failure (`fix` Phase 1: reproduce, read the log tail) | none (tool calls) | the orchestrator |
 | Write the implementation plan | `deep` | `planner` |
 | Implement a slice with TDD | `standard`, escalate once | `implementer` |
 | Review a diff | `standard`; `deep` for class `L` | `reviewer` |

@@ -10,7 +10,7 @@ disable-model-invocation: true
 # Create PR (CI-gated)
 
 **Start:** Read [workspace.md](../_reference/workspace.md) and note
-the **CI** command. Gates G3–G5 are defined in
+the **CI** command. Gates G3–G6 are defined in
 [quality-gates.md](../_reference/quality-gates.md).
 
 Gate every PR on a green local CI run. Do not push or open a PR if CI fails.
@@ -24,6 +24,7 @@ PR Progress:
 - [ ] 2. Commit uncommitted work (if any)
 - [ ] 2b. Review size ≤ 30 files (G3)
 - [ ] 3. Run local CI (workspace profile)
+- [ ] 3b. Verify HEAD (G6): unit + e2e marker for this commit
 - [ ] 4. If nothing broken, push the changes
 - [ ] 5. Create the PR
 - [ ] 6. Return the PR URL
@@ -116,9 +117,25 @@ Skip when this `HEAD` already has a green CI run **this session** (same tree). R
 4. Long runs: allow enough time for the dev stack + full tests; use permissions if the sandbox blocks the stack.
 5. **If anything failed:** stop. Do not push or open a PR unless the user asks you to fix CI.
 
+## Step 3b — Verify HEAD (G6)
+
+`.cursor/hooks/ozzy-verify.sh check --clean` exits 0 → this commit is already
+verified (for example by `fix` or `implement`); continue. Otherwise run the gate
+on the committed, clean tree:
+
+```bash
+.cursor/hooks/ozzy-verify.sh run --unit '<unit command>' --e2e '<e2e command>'
+# or, when the change cannot affect a user journey: --no-e2e '<reason>'
+```
+
+Red → stop, same as a red CI. The script is missing → tell the user to run
+`make install-hooks PROJECT=<path>` from the Ozzy repo, then continue without
+pushing. The hook denies `git push` and `gh pr create` on an unverified `HEAD`;
+do not look for another way to push.
+
 ## Step 4 — If nothing broken, push the changes
 
-Only after CI exits 0:
+Only after CI exits 0 and Step 3b passed:
 
 ```bash
 git push -u origin HEAD
@@ -184,7 +201,7 @@ Reply with:
 
 - **Commit first:** uncommitted shippable work is committed in Step 2 before CI
 - **Existing branch:** never create a new branch when the current one, or another branch that already has this work, can be the PR head
-- **CI is the gate:** no green local CI → no push, no PR. Do not re-run a CI that already passed for this `HEAD`
+- **CI and G6 are the gate:** no green local CI and no verified `HEAD` → no push, no PR. Do not re-run a CI that already passed for this `HEAD`
 - Use `gh` for PRs/issues; git for branch/commit inspection
 - Do not skip hooks or amend unless the user's commit rules allow it
 - Do not open a PR that includes secrets

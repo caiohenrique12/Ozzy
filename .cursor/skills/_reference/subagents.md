@@ -6,9 +6,9 @@ https://cursor.com/docs/context/subagents
 
 | Subagent | Writes? | Default model (frontmatter) | Effort / speed | Used by |
 |----------|---------|-----------------------------|----------------|---------|
-| `planner` | no (`readonly`) | `claude-opus-5[effort=high]` | high | `create-issue-gh` |
-| `implementer` | yes | `grok-4.6[effort=medium,fast=false]` | medium (`standard`); high on escalation | `implement` Phase 1, review fixes |
-| `reviewer` | no (`readonly`) | `gpt-5.6-sol[effort=medium]` | medium (`standard`); high for class `L`; different family | `implement` Phase 2, `code-review` |
+| `planner` | no (`readonly`) | `claude-opus-5[effort=high]` | high | `create-issue-gh`, `fix` (class `L` or low confidence) |
+| `implementer` | yes | `grok-4.6[effort=medium,fast=false]` | medium (`standard`); high on escalation | `implement` Phase 1, review fixes, `fix` (class `M`/`L`) |
+| `reviewer` | no (`readonly`) | `gpt-5.6-sol[effort=medium]` | medium (`standard`); high for class `L`; different family | `implement` Phase 2, `code-review`, `fix` (class `M`/`L`) |
 | `browser-qa` | no code edits | `composer-2.5[fast=false]` | Composer standard (no effort ladder) | `browser-verify-changes`, `end2end-tests`, `implement` Phase 2 |
 | `log-summarizer` | no (`readonly`) | `composer-2.5[fast=false]` | Composer standard | `audit`, `vps-read-only-logs` |
 | `scout` (optional) | no (`readonly`) | `grok-4.6[effort=low,fast=false]` | low (`cheap`) | `create-issue-gh`, only in large repositories |

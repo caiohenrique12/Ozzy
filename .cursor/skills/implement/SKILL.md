@@ -192,7 +192,7 @@ still open in the PR body under **Known follow-ups**.
 Skip when `no-pr`. Otherwise read and follow [pr.md](pr.md) in full. Summary
 of the hard gates (details in [quality-gates.md](../_reference/quality-gates.md)):
 never on the default branch · no secrets · **≤ 30 files** · local CI green
-before push · `Fixes #<N>` (or `Refs #<N>`) · comment the PR URL on the issue.
+before push · `HEAD` verified (G6) · `Fixes #<N>` (or `Refs #<N>`) · comment the PR URL on the issue.
 
 Return: PR URL, base ← head, CI outcome, issue link, commit created (yes/no),
 reviewer verdict, browser-qa overall, and any Known follow-ups.
