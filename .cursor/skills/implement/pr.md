@@ -10,7 +10,7 @@ PR Progress:
 - [ ] 1. Gather git/PR context (create-pr Step 1)
 - [ ] 2. Commit uncommitted shippable work — never secrets (create-pr Step 2)
 - [ ] 3. Review size ≤ 30 files (G3) — over 30: stop, propose a split
-- [ ] 4. Local CI from the profile (G4), reading only the exit code and the log tail — red tests/coverage: fix via implementer, re-run
+- [ ] 4. Local CI: `make run_ci` when the Makefile defines it (create-pr Step 3, G4) — exit code and log tail only; red: fix via implementer, re-run
 - [ ] 4b. Verify HEAD (G6, create-pr Step 3b): unit + e2e marker for this commit — the e2e decision follows "E2E needed" from the plan
 - [ ] 5. Push only when green and verified (create-pr Step 4)
 - [ ] 6. gh pr create with Summary, Test plan, Fixes #N (create-pr Step 5)

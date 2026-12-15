@@ -36,14 +36,15 @@ External/HTTP tests: stub the network — never hit production services in CI or
 
 ## 3. Local CI before PR
 
-Pick the script the **repo actually ships** (first match):
+For **create-pr** Step 3, use the Makefile target when it exists:
 
-1. `bin/ci` (executable)
-2. `bin/ci-check`
-3. `Makefile` / task-runner target named `ci`, `test_ci`, or `run_ci`
-4. The CI command documented in `AGENTS.md`
+1. **`make run_ci`** when the `Makefile` defines `run_ci` (required for create-pr; wraps `bin/ci` with the repo’s default job list and flags)
+2. Otherwise `make ci`, `make test_ci`, or the target named in `AGENTS.md`
+3. Otherwise `bin/ci` (executable) or `bin/ci-check`
+4. Otherwise the CI command documented in `AGENTS.md`
 
-Run it from the **repo root on the host** unless `AGENTS.md` says otherwise (inside the container when the project uses one). Note which jobs exist (tests, e2e, lint, security scan, type check).
+Record the exact command in the workspace profile **CI** line (usually `make run_ci`).
+Run from the **repo root on the host** unless `AGENTS.md` says otherwise. Note which jobs exist (tests, e2e, lint, security scan, type check).
 
 ## 4. Dev app URL
 
