@@ -1,17 +1,19 @@
 ---
 name: create-pr
 description: >-
-  Commits uncommitted work, runs this repo's local CI script (bin/ci,
-  bin/ci-check, or Makefile target), then pushes and opens a GitHub PR with gh.
-  Project-agnostic. Use to create/open/submit a PR or ship the current branch.
+  Commits uncommitted work, runs make run_ci (or the repo's CI target from the
+  workspace profile), then pushes and opens a GitHub PR with gh. Use to
+  create/open/submit a PR or ship the current branch.
 disable-model-invocation: true
 ---
 
 # Create PR (CI-gated)
 
-**Start:** Read [workspace.md](../_reference/workspace.md) and note
-the **CI** command. Gates G3–G6 are defined in
-[quality-gates.md](../_reference/quality-gates.md).
+**Start:** Read [workspace.md](../_reference/workspace.md) and print the
+**Workspace profile**, especially the **CI** command. When the `Makefile`
+defines **`run_ci`**, that command is **`make run_ci`** — use it for Step 3;
+do not substitute bare `bin/ci`, `bin/ci --sequential`, or `make tests` alone.
+Gates G3–G6 are in [quality-gates.md](../_reference/quality-gates.md).
 
 Gate every PR on a green local CI run. Do not push or open a PR if CI fails.
 If the working tree has uncommitted shippable changes, commit them first.
@@ -23,7 +25,7 @@ PR Progress:
 - [ ] 1. Gather git/PR context
 - [ ] 2. Commit uncommitted work (if any)
 - [ ] 2b. Review size ≤ 30 files (G3)
-- [ ] 3. Run local CI (workspace profile)
+- [ ] 3. Run local CI (`make run_ci` when the Makefile defines `run_ci`)
 - [ ] 3b. Verify HEAD (G6): unit + e2e marker for this commit
 - [ ] 4. If nothing broken, push the changes
 - [ ] 5. Create the PR
@@ -108,13 +110,27 @@ a larger PR explicitly.
 
 Skip when this `HEAD` already has a green CI run **this session** (same tree). Re-run after new commits or failures.
 
+**Required command when `make run_ci` exists** (check the `Makefile` or `make help`):
+
+```bash
+make run_ci
+```
+
+That target is the project’s entry point for the same checks as GitHub Actions (typically via `bin/ci`, jobs in parallel by default). Optional: pass job flags documented in the Makefile, e.g. `make run_ci CI_ARGS="test e2e"`.
+
+Do **not** use `bin/ci --sequential` unless parallel `make run_ci` is broken and you are fixing `bin/ci` first. Do **not** treat `make tests` or a single Playwright file as a substitute for this step.
+
+If the Makefile has **no** `run_ci` target, use the **CI** line from the workspace profile (`bin/ci`, `bin/ci-check`, `make ci`, etc.).
+
 0. Save the full CI output to a temp file and report only the exit code plus the
    tail (about 60 lines) or the failing sections. Never paste or read the whole
-   log; no subagent is needed to run or read CI.
-1. Use the command from the workspace profile (`bin/ci`, `bin/ci-check`, `make ci`, etc.).
-2. Run from **repo root on the host** unless `AGENTS.md` says otherwise.
-3. Start the dev stack first if the script or docs require it.
-4. Long runs: allow enough time for the dev stack + full tests; use permissions if the sandbox blocks the stack.
+   log; no subagent is needed to run or read CI. Prefer logging to a file the user
+   can follow, e.g. `make run_ci 2>&1 | tee /tmp/<repo>-run_ci.log`, and mention
+   `tail -f tmp/ci-rspec.log` when the project documents it for RSpec progress.
+1. Run from **repo root on the host** unless `AGENTS.md` says otherwise.
+2. Start the dev stack first if the script or docs require it (`make up`, etc.).
+3. Long runs: allow enough time for the dev stack + full tests; use permissions if the sandbox blocks the stack.
+4. Before CI, clear stale test DB locks when the project documents them (e.g. orphan `rspec`, `pg_terminate_backend` on `app_test`).
 5. **If anything failed:** stop. Do not push or open a PR unless the user asks you to fix CI.
 
 ## Step 3b — Verify HEAD (G6)
@@ -193,7 +209,7 @@ Reply with:
 
 - PR URL
 - Base ← head branch
-- CI outcome (command from the profile, exit code)
+- CI outcome (`make run_ci` or profile CI command, exit code)
 - Linked issue (if any) and keyword (`Fixes` vs `Refs`)
 - Whether a new commit was created in Step 2 (yes/no + short hash/message)
 

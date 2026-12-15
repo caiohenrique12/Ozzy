@@ -42,7 +42,18 @@ if [[ -z "$PROJECT" ]]; then
 fi
 
 PROJECT="$(cd "$PROJECT" && pwd)"
-DEST="${PROJECT}/.cursor/skills"
+CURSOR_DIR="${PROJECT}/.cursor"
+DEST="${CURSOR_DIR}/skills"
+
+mkdir -p "$CURSOR_DIR"
+
+if [[ -L "$DEST" ]]; then
+  rm "$DEST"
+elif [[ -e "$DEST" && ! -d "$DEST" ]]; then
+  echo "unexpected file at $DEST" >&2
+  exit 1
+fi
+
 mkdir -p "$DEST"
 
 if [[ "$LINK" -eq 1 ]]; then
@@ -62,11 +73,15 @@ if [[ -d "$AGENTS_SRC" ]]; then
   for f in "$AGENTS_SRC"/*.md; do
     [[ -e "$f" ]] || continue
     name=$(basename "$f")
+    agent_dest="${AGENTS_DEST}/${name}"
+    if [[ -L "$agent_dest" || ( -e "$agent_dest" && ! -f "$agent_dest" ) ]]; then
+      rm -f "$agent_dest"
+    fi
     if [[ "$LINK" -eq 1 ]]; then
-      ln -sfn "$f" "${AGENTS_DEST}/${name}"
+      ln -sfn "$f" "$agent_dest"
       echo "linked agent ${name}"
     else
-      cp -f "$f" "${AGENTS_DEST}/${name}"
+      cp -f "$f" "$agent_dest"
       echo "copied agent ${name}"
     fi
   done
