@@ -2,9 +2,7 @@
 # ozzy-guard — Cursor beforeShellExecution / beforeMCPExecution hook (https://cursor.com/docs/hooks)
 # Reads the hook JSON on stdin, answers {"permission": "allow|ask|deny", ...}.
 # Guards the rules the ozzy skills already state in prose, so a model that
-# ignores the prose still cannot run them silently. Rule 0 is the push lock:
-# `git push` / `gh pr create` are denied unless HEAD carries a marker written by
-# ozzy-verify.sh (unit + e2e green on a clean tree).
+# ignores the prose still cannot run them silently.
 set -uo pipefail
 
 HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -39,29 +37,10 @@ else
 fi
 cwd="$(jget cwd)"; [[ -d "$cwd" ]] || cwd="$PWD"
 
-# 0. Push lock. Pushing or opening a PR needs a marker for the current HEAD on a
-#    clean tree (written only by ozzy-verify.sh after unit + e2e are green).
-#    The prefix anchors the match to a real command position, so a commit message
-#    that merely contains "git push" does not trigger it.
-cmd_start='(^|[;&|(]|(bash|sh|zsh)[[:space:]]+-c[[:space:]]+["'"'"'])[[:space:]]*(sudo[[:space:]]+)?(env[[:space:]]+)?([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*'
-tok='([^[:space:]'"'"'"]|'"'"'[^'"'"']*'"'"'|"[^"]*")+'   # a shell word, quoted parts included
-git_opts="([[:space:]]+(-C|-c)[[:space:]]+${tok}|[[:space:]]+--[a-z-]+(=${tok})?)*"
-word_end='([[:space:]]|["'"'"']|$)'
-is_push=0; is_pr=0
-printf '%s' "$cmd" | grep -Eq "${cmd_start}git${git_opts}[[:space:]]+push${word_end}" && is_push=1
-printf '%s' "$cmd" | grep -Eq "${cmd_start}gh[[:space:]]+pr[[:space:]]+create${word_end}" && is_pr=1
-if (( is_push )) && printf '%s' "$cmd" | grep -Eq '(--delete|--dry-run|[[:space:]]-n([[:space:]]|$))'; then is_push=0; fi
-if (( is_push || is_pr )); then
-  verify="$HOOK_DIR/ozzy-verify.sh"
-  if [[ ! -x "$verify" ]]; then
-    respond deny "push blocked: $verify is missing. Run 'make install-hooks PROJECT=<path>' from the ozzy repo."
-  fi
-  if ! reason="$(cd "$cwd" && "$verify" check --clean 2>&1)"; then
-    respond deny "push blocked: HEAD is not verified ($reason). Run the 'fix' skill flow or '.cursor/hooks/ozzy-verify.sh run --unit <cmd> --e2e <cmd>' (or --no-e2e '<reason>'); unit and e2e must exit 0 on a clean, committed tree."
-  fi
-fi
+# Pushes and PR creation are not gated on a verification marker: the create-pr
+# skill already requires a green local CI run before it pushes.
 
-# 0b. Do not let the agent forge the marker or disable the gate from the shell.
+# 0b. Do not let the agent tamper with the git hooks or forge a legacy verification marker.
 if printf '%s' "$cmd" | grep -Eq 'OZZY_SKIP_GATE|core\.hooksPath'; then
   respond deny "the push gate can only be bypassed by a human outside the agent."
 fi

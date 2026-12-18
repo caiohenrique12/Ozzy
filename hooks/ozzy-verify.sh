@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ozzy-verify — the only writer of the "verified HEAD" marker that gates `git push`.
+# ozzy-verify — writer of the "verified HEAD" marker. It no longer gates `git push`;
+# only the fix skill still runs it.
 #
 #   ozzy-verify.sh run [--unit CMD] [--e2e CMD | --no-e2e REASON]
 #       Needs a clean tree. Runs the unit command, then the e2e command (or records

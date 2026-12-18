@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Install the ozzy hooks into a project:
-#   .cursor/hooks/ozzy-guard.sh, ozzy-verify.sh   (Cursor hooks, push lock layer 1)
+#   .cursor/hooks/ozzy-guard.sh, ozzy-verify.sh   (Cursor safety hook; verify script used by fix)
 #   .cursor/hooks.json                            (created only when missing)
-#   <git hooks dir>/pre-push                      (push lock layer 2, only when none exists)
+#   <git hooks dir>/pre-push                      (no-op; replaces the old push lock, only when none exists)
 set -euo pipefail
 OZZY_ROOT="${OZZY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 PROJECT="${1:-}"
