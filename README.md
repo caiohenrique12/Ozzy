@@ -110,19 +110,16 @@ Or point the project's `.cursor/skills` at the Ozzy tree (an existing skills dir
 ./scripts/link-project-skills.sh ~/projects/my-project
 ```
 
-### Push lock and safety hook
+### Safety hook
 
-**Push lock (G6).** Telling a model "run the tests before you push" is a request; the lock makes it a rule. `hooks/ozzy-guard.sh` (a Cursor `beforeShellExecution` hook, [docs](https://cursor.com/docs/hooks)) **denies** `git push` and `gh pr create` unless the committed, clean `HEAD` has a marker written by `hooks/ozzy-verify.sh run`. That script runs the project's unit command, then its e2e command (or records an explicit reason to skip e2e), and writes `.git/ozzy/verified-<sha>` only when everything exits 0 and the tree is unchanged. A new commit, an amend or a dirty tree invalidates the marker. The `fix`, `implement` and `create-pr` skills run the script; the hook is what guarantees nothing else gets through.
+`hooks/ozzy-guard.sh` is a Cursor hook ([docs](https://cursor.com/docs/hooks)) that guards the rules the skills already state in prose.
 
 ```bash
 make install-hooks PROJECT=~/projects/my-project   # Cursor hook + git pre-push hook
-mkdir -p ~/projects/my-project/.ozzy && cp hooks/verify.env.example ~/projects/my-project/.ozzy/verify.env   # optional: pin the commands
-make test-hooks                                    # run the lock's tests in a temp repo
+make test-hooks                                    # run the hook tests in a temp repo
 ```
 
-- **Second layer:** `hooks/pre-push` is a plain git hook that applies the same check to every pushed tip, so a push from a terminal or a script is gated too. A human can bypass it once with `OZZY_SKIP_GATE=1 git push`; the guard denies that variable (and `core.hooksPath`, and shell writes to `.git/ozzy` / `.git/hooks`) when an agent tries it.
-- **Pinned commands:** `.ozzy/verify.env` (`OZZY_UNIT_CMD`, `OZZY_E2E_CMD`, `OZZY_E2E_REQUIRED=1`) overrides whatever an agent passes, so a run cannot be "verified" with `true`.
-- **Limits:** it stops mistakes, not a determined agent (a script can still forge a file); the hook sees only shell commands and MCP calls made through Cursor; `beforeShellExecution` fails open on a crash or timeout unless `failClosed: true`, which the example sets. The GitHub MCP write tools (`push_files`, `create_or_update_file`, `create_pull_request`, …) cannot be checked against local `HEAD`, so the guard asks the human.
+**Push lock removed (G6 retired).** The guard used to deny `git push` and `gh pr create` unless `HEAD` had a marker written by `hooks/ozzy-verify.sh run`, which reran the unit and e2e suites after the local CI had already passed. Pushes are no longer gated on that marker: `create-pr` requires a green local CI run before it pushes. `hooks/pre-push` is kept as a no-op so projects that installed the old lock can replace it by rerunning `make install-hooks`. `hooks/ozzy-verify.sh` is kept only for the `fix` skill's own unit + e2e gate.
 
 **Safety rules.** The same guard **denies** shell writes to the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`) and non-read-only commands on the logs host; it **asks** before a force-push, `reset --hard`, `clean -f`, `--no-verify`, and database wipes with a production env marker (`RAILS_ENV=production`, `NODE_ENV=production`, `APP_ENV=production`, `ENVIRONMENT=production`) or `DISABLE_DATABASE_ENVIRONMENT_CHECK`. If the project already has `.cursor/hooks.json`, the Makefile tells you to merge `hooks/hooks.json.example` by hand.
 
@@ -181,7 +178,7 @@ One definition of "done" for every skill that writes code or opens a PR. Command
 | **G3 — Size** | The PR changes **at most 30 files** versus its base (tests count). Over that: do not run CI, do not push; suggest a split (Cursor's `/split-to-prs` can help). |
 | **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. |
 | **G5 — Git** | No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`). |
-| **G6 — Verified HEAD** | Before `git push` / `gh pr create`, the committed, clean `HEAD` carries a marker from `ozzy-verify.sh run`: unit exit 0 and e2e exit 0 (or a recorded reason to skip). Enforced by the Cursor hook and the git `pre-push` hook (see *Push lock*). |
+| **G6 — retired** | Formerly *Verified HEAD*: a marker from `ozzy-verify.sh run` before `git push` / `gh pr create`. Removed; the gate before a push is G4 (green local CI). |
 
 Every subagent that writes or verifies returns an **Evidence** block (branch, files, test command → exit code, coverage, lint, criterion → test). The orchestrator checks it and still runs one cheap check before the next phase.
 
@@ -217,9 +214,9 @@ ozzy/
       browser-qa.md
       log-summarizer.md
       scout.md
-  hooks/ozzy-guard.sh             # Cursor hook: safety rules + push lock
+  hooks/ozzy-guard.sh             # Cursor hook: safety rules
   hooks/ozzy-verify.sh            # runs unit + e2e, writes the verified-HEAD marker
-  hooks/pre-push                  # git hook: same lock outside Cursor
+  hooks/pre-push                  # git hook: no-op kept to replace the old push lock
   hooks/hooks.json.example
   hooks/verify.env.example
   scripts/                        # sync, link, check, install-hooks, test-hooks

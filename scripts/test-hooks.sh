@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Test the ozzy push lock in a throwaway git repo (no network, nothing outside $TMPDIR).
-# Covers: ozzy-guard.sh decisions, ozzy-verify.sh run/check, and the real pre-push hook.
+# Test the ozzy hooks in a throwaway git repo (no network, nothing outside $TMPDIR).
+# Covers: ozzy-guard.sh decisions (no push lock), ozzy-verify.sh run/check, and the real pre-push hook.
 set -uo pipefail
 OZZY_ROOT="${OZZY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 command -v python3 >/dev/null 2>&1 || { echo "test-hooks needs python3"; exit 2; }
@@ -27,34 +27,27 @@ mcp() { python3 -c 'import json,sys; print(json.dumps({"tool_name":sys.argv[1],"
 expect() { # $1 label, $2 expected, $3 actual
   [[ "$2" == "$3" ]] && ok "$1" || bad "$1" "expected $2, got $3"; }
 
-# --- guard: push lock ----------------------------------------------------------
-expect "push without marker is denied"            deny  "$(perm 'git push origin main')"
-expect "push with -c/-C options, no marker"       deny  "$(perm "git -C . -c credential.helper='!gh auth git-credential' push -u origin HEAD")"
-expect "bash -c wrapper, no marker"               deny  "$(perm "bash -c 'git push'")"
-expect "gh pr create without marker is denied"    deny  "$(perm 'gh pr create --title x --body y')"
-
-"$V" run --unit 'true' --no-e2e 'unit-only test repo' >/dev/null || bad "verify run (setup)" "exit $?"
-expect "valid marker allows push"                 allow "$(perm 'git push -u origin HEAD')"
-expect "valid marker allows gh pr create"         allow "$(perm 'gh pr create --title x --body y')"
-
+# --- guard: no push lock ---------------------------------------------------------
+# Pushes and PR creation are gated by the create-pr skill's green local CI,
+# not by a verification marker.
+expect "push without marker is allowed"            allow "$(perm 'git push origin main')"
+expect "push with -c/-C options, no marker"       allow "$(perm "git -C . -c credential.helper='!gh auth git-credential' push -u origin HEAD")"
+expect "bash -c wrapper, no marker"               allow "$(perm "bash -c 'git push'")"
+expect "gh pr create without marker is allowed"   allow "$(perm 'gh pr create --title x --body y')"
 echo dirty >> a.txt
-expect "dirty tree with a valid marker is denied" deny  "$(perm 'git push origin HEAD')"
-echo new > untracked.txt
+expect "push with a dirty tree is allowed"        allow "$(perm 'git push origin HEAD')"
 git checkout -q -- a.txt
-expect "untracked file is also dirty"             deny  "$(perm 'git push origin HEAD')"
-rm -f untracked.txt
-expect "clean again is allowed"                   allow "$(perm 'git push origin HEAD')"
-expect "force push with a valid marker still asks" ask  "$(perm 'git push --force origin HEAD')"
-
-git commit -q --allow-empty -m two
-expect "marker for another SHA is denied"         deny  "$(perm 'git push origin HEAD')"
+expect "force push without a marker still asks"   ask   "$(perm 'git push --force origin HEAD')"
+mv .cursor/hooks/ozzy-verify.sh "$T/verify.bak"
+expect "push allowed when ozzy-verify.sh is missing" allow "$(perm 'git push -u origin HEAD')"
+mv "$T/verify.bak" .cursor/hooks/ozzy-verify.sh
 
 # --- guard: things that must keep working --------------------------------------
 for c in 'git status' 'git log --oneline -5' 'git commit -m "docs: run git push later"' 'git diff main...HEAD' \
          'git pull --ff-only' 'git push --dry-run origin HEAD' 'git push origin --delete old-branch' 'ls -la' 'make test' 'gh pr view 3'; do
   expect "non-push allowed: $c" allow "$(perm "$c")"
 done
-expect "force push without a marker is denied"    deny  "$(perm 'git push --force origin HEAD')"   # unverified → deny first
+expect "force push with lease still asks"         ask   "$(perm 'git push --force-with-lease origin HEAD')"
 
 # --- guard: anti-forge -----------------------------------------------------------
 expect "OZZY_SKIP_GATE from the agent is denied"  deny  "$(perm 'OZZY_SKIP_GATE=1 git status')"
@@ -89,13 +82,11 @@ printf 'OZZY_UNIT_CMD=true\nOZZY_E2E_REQUIRED=1\n' > .ozzy/verify.env; git add .
 git rm -q -r .ozzy && git commit -qm noconf
 
 # --- real pre-push hook --------------------------------------------------------------
-git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push blocks an unverified push" 1 "$?"
-"$V" run --unit true --no-e2e 'pre-push test' >/dev/null
-git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push allows the verified tip" 0 "$?"
+# The installed pre-push hook no longer blocks pushes that have no marker.
+git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push allows a push without a marker" 0 "$?"
 git commit -q --allow-empty -m five
-git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push blocks the new unverified tip" 1 "$?"
-OZZY_SKIP_GATE=1 git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "human bypass OZZY_SKIP_GATE=1 works" 0 "$?"
-git push -q origin --delete work >/dev/null 2>&1; expect "branch deletion is not gated" 0 "$?"
+git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push allows the next tip without a marker" 0 "$?"
+git push -q origin --delete work >/dev/null 2>&1; expect "branch deletion still works" 0 "$?"
 
 echo; echo "$pass passed, $fail failed"
 [[ $fail -eq 0 ]]

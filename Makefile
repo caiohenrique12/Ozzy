@@ -12,7 +12,7 @@ help:
 	@echo "  make install-personal     Symlink skills (+ _reference) to ~/.cursor/skills/ and agents to ~/.cursor/agents/"
 	@echo "  make sync PROJECT=path    Install skills + agents into PROJECT/.cursor/"
 	@echo "  make sync PROJECT=path LINK=1   Use symlinks instead of rsync copy"
-	@echo "  make install-hooks PROJECT=path Install the ozzy hooks (guard + push lock) into PROJECT"
+	@echo "  make install-hooks PROJECT=path Install the ozzy hooks (safety guard) into PROJECT"
 	@echo "  make test-hooks           Run the guard / push-lock tests in a temp git repo"
 	@echo "  make check                Validate SKILL.md / agent frontmatter and relative links"
 	@echo ""
