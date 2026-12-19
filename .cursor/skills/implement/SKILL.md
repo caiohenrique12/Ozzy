@@ -3,7 +3,7 @@ name: implement
 description: >-
   Ships a GitHub issue end to end: issue-plan gate → rules → branch → TDD via
   the implementer subagent → parallel review + UI verification →
-  one fix round → CI-gated PR. Project-agnostic (reads AGENTS.md, Makefile).
+  fix rounds until green → CI-gated PR. Project-agnostic (reads AGENTS.md, Makefile).
   Use when the user says implement #N, ship issue N, or work an issue into a PR.
 disable-model-invocation: true
 metadata:
@@ -33,9 +33,9 @@ The implementation plan already lives in the issue body (written by
 |-------|-----|--------|-----------|
 | 0. Issue + rules gate | you | Issue summary, Rules loaded | plan sections missing, blocking open question |
 | Branch | you | working branch | name taken by other work |
-| 1. Implement | `implementer` | Implementation report + Evidence | > 30 files, red suite it cannot fix |
+| 1. Implement | `implementer` | Implementation report + Evidence | > 30 files, or an auto-fix loop stop condition |
 | 2. Verify (parallel, read-only) | `reviewer` ∥ `browser-qa` | Review verdict, E2E report | — |
-| 2b. Fix round (max 1) | `implementer` | Evidence | still red → stop and report |
+| 2b. Fix rounds (auto-fix loop) | `implementer` | Evidence | loop stop condition (see quality-gates) |
 | 3. Pull request | you, via [pr.md](pr.md) | PR URL | gate in quality-gates fails |
 
 ## Invocation
@@ -151,8 +151,9 @@ count, criterion → test). Run `git diff --stat <base>...` yourself. Missing
 evidence, a criterion without a test, or a red suite → resume the same
 subagent once with the gap; still red → **escalate once**: relaunch the
 `implementer` at the escalation target (one effort step above its pin,
-resolved in models.md) with a short summary of what failed and the failing output; still red → stop and
-report. Map changes to slices (done / partial / N/A).
+resolved in models.md) with a short summary of what failed and the failing output; still red → keep going
+with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until the suite is green or a
+loop stop condition is hit; if it is, stop and report. Map changes to slices (done / partial / N/A).
 
 ## Phase 2 — Verify (parallel, read-only)
 
@@ -179,13 +180,16 @@ rerun twice.
 Skip `browser-qa` with a stated reason when the change is backend-only and
 integration tests cover the acceptance criteria.
 
-## Phase 2b — Fix round (max 1)
+## Phase 2b — Fix rounds (auto-fix loop)
 
 Only when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
 **FAIL**. Launch `implementer` (same effort as Phase 1; at the escalation target if Phase 1 already escalated) again with the findings list only (P0 then
 P1; P2/P3 listed as "optional, skip unless trivial"). Same constraints and
-Evidence. Do not launch another review unless the user asks; list anything
-still open in the PR body under **Known follow-ups**.
+Evidence. Then check its Evidence: if the suite, lint or coverage is still red,
+or browser-qa still fails, keep fixing with the
+[auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until
+green or a loop stop condition is hit. Do not launch another review unless the
+user asks; list anything still open in the PR body under **Known follow-ups**.
 
 ## Phase 3 — Pull request (CI-gated)
 
@@ -203,5 +207,5 @@ reviewer verdict, browser-qa overall, and any Known follow-ups.
 - [ ] Branch: non-default branch before any edit; no commit/push yet
 - [ ] Phase 1: Evidence checked (suite green, coverage, lint, ≤ 30 files, every criterion → a red-first test)
 - [ ] Phase 2: reviewer ∥ browser-qa launched together (or skip reason stated)
-- [ ] Phase 2b: at most one fix round; leftovers listed
+- [ ] Phase 2b: red gates fixed via the auto-fix loop until green or a stop condition; leftovers listed
 - [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue

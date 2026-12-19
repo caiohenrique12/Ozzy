@@ -21,7 +21,7 @@ Skills with `disable-model-invocation: true` **run only when you type the `/` co
 | Skill | What it does | How to invoke |
 |-------|--------------|---------------|
 | `create-issue-gh` | Opens a GitHub issue with `gh`. Asks and waits first when answers would change scope. The body is the implementation plan (Approach, diagrams, TDD-ordered slices, When/Then acceptance criteria, Assumptions, tests, risks, out of scope) — the input contract for `implement`. | `/create-issue-gh` only |
-| `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → at most one fix round → PR with green local CI. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → fix rounds until green → PR with green local CI. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
 | `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
 | `create-pr` | Commits shippable work, requires at most 30 files and green local CI, pushes, and opens the PR with `gh`. | `/create-pr` only |
 | `code-review` | Orchestrates review → fix → re-review → last-round fix via subagents. Pass `read-only` for findings only, with no file edits. | Automatic or `/code-review` |
@@ -74,7 +74,7 @@ flowchart TD
   E --> F["Phase 2 — in parallel, read-only"]
   F --> G["reviewer"]
   F --> H["browser-qa<br/>if the issue touches UI / E2E"]
-  G --> I["Phase 2b — at most one fix round"]
+  G --> I["Phase 2b — fix rounds until green"]
   H --> I
   I --> J["Phase 3 — create-pr<br/>≤ 30 files, green local CI"]
 ```

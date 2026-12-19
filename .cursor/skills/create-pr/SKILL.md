@@ -16,6 +16,8 @@ do not substitute bare `bin/ci`, `bin/ci --sequential`, or `make tests` alone.
 Gates G3–G5 are in [quality-gates.md](../_reference/quality-gates.md).
 
 Gate every PR on a green local CI run. Do not push or open a PR if CI fails.
+If CI is red, fix it with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
+until it is green or a stop condition is hit.
 If the working tree has uncommitted shippable changes, commit them first.
 
 Copy and track:
@@ -25,8 +27,8 @@ PR Progress:
 - [ ] 1. Gather git/PR context
 - [ ] 2. Commit uncommitted work (if any)
 - [ ] 2b. Review size ≤ 30 files (G3)
-- [ ] 3. Run local CI (`make run_ci` when the Makefile defines `run_ci`)
-- [ ] 4. If nothing broken, push the changes
+- [ ] 3. Run local CI (`make run_ci` when the Makefile defines `run_ci`); if red, fix and re-run (auto-fix loop)
+- [ ] 4. Only when CI is green, push the changes
 - [ ] 5. Create the PR
 - [ ] 6. Return the PR URL
 ```
@@ -130,7 +132,14 @@ If the Makefile has **no** `run_ci` target, use the **CI** line from the workspa
 2. Start the dev stack first if the script or docs require it (`make up`, etc.).
 3. Long runs: allow enough time for the dev stack + full tests; use permissions if the sandbox blocks the stack.
 4. Before CI, clear stale test DB locks when the project documents them (e.g. orphan `rspec`, `pg_terminate_backend` on `app_test`).
-5. **If anything failed:** stop. Do not push or open a PR unless the user asks you to fix CI.
+5. **If anything failed:** do not stop to summarize. Diagnose the root cause,
+   fix it, commit the fix (Step 2 commit protocol; never secrets), and re-run CI,
+   following the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates):
+   repeat until CI exits 0, then go to Step 4. Stop and report only on a loop stop
+   condition: the same error 3 consecutive times with no progress, 5 fix rounds
+   in total, over 30 files or secrets in the diff, or an external blocker / product
+   decision. Never skip, delete or weaken a test, loosen an assertion or
+   threshold, or silence a linter, typecheck or security scan to get green.
 
 ## Step 4 — If nothing broken, push the changes
 
@@ -200,7 +209,7 @@ Reply with:
 
 - **Commit first:** uncommitted shippable work is committed in Step 2 before CI
 - **Existing branch:** never create a new branch when the current one, or another branch that already has this work, can be the PR head
-- **CI is the gate:** no green local CI → no push, no PR. Do not re-run a CI that already passed for this `HEAD`
+- **CI is the gate:** no green local CI → no push, no PR. Do not re-run a CI that already passed for this `HEAD`. Red CI → auto-fix loop until green or a stop condition
 - Use `gh` for PRs/issues; git for branch/commit inspection
 - Do not skip hooks or amend unless the user's commit rules allow it
 - Do not open a PR that includes secrets
