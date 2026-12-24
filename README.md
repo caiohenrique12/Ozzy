@@ -121,13 +121,13 @@ make upgrade PROJECT=~/projects/my-project          # rsync skills/agents + merg
 make upgrade PROJECT=~/projects/my-project LINK=1   # symlink skills/agents + merge hooks
 ```
 
-`upgrade` runs `sync` then `install-hooks`. Hook install **safely merges** Ozzy entries (`ozzy-guard`, `ozzy-stop`, …) into an existing `PROJECT/.cursor/hooks.json` without removing project-specific hooks. Re-run anytime; it is idempotent.
+`upgrade` runs `sync` then `install-hooks`. Hook install **safely merges** Ozzy entries (`ozzy-guard`, `ozzy-stop`, …) into an existing `PROJECT/.cursor/hooks.json` without removing project-specific hooks. Re-run anytime; it is idempotent. After upgrading a consumer repo, skim `.cursor/rules/development-principles.mdc` if present and align blanket-TDD wording with Ozzy’s spec-first / selective test-first skills.
 
 For the personal (global) install, re-run `make install-personal` after pulling Ozzy — it refreshes skill/agent symlinks and merges hooks into `~/.cursor/hooks.json`.
 
 ### Safety and stop hooks
 
-`hooks/ozzy-guard.sh` is a Cursor hook ([docs](https://cursor.com/docs/hooks)) that guards the rules the skills already state in prose. `hooks/ozzy-stop.sh` is a `stop` hook that, when an opt-in `<git-common-dir>/ozzy/active-run.json` exists (written only via `ozzy-run-state.sh`), returns a `followup_message` until required gates are marked complete — capped at **3** continuations (`loop_limit` + state counter). Without `active-run.json`, the stop hook is a no-op.
+`hooks/ozzy-guard.sh` is a Cursor hook ([docs](https://cursor.com/docs/hooks)) that guards the rules the skills already state in prose. `hooks/ozzy-stop.sh` is a `stop` hook that, when an opt-in `<git-common-dir>/ozzy/active-run.json` exists (written only via `ozzy-run-state.sh`), returns a `followup_message` until required gates are marked complete — capped at **3** continuations (`loop_limit` + state counter). Without `active-run.json`, the stop hook is a no-op. Personal hooks resolve the repo via `CURSOR_PROJECT_DIR` or `workspace_roots` from the stop payload (cwd is often `~/.cursor/`). Stale runs expire after **`OZZY_STOP_TTL_SECONDS`** (default **14400**, 4 hours).
 
 ```bash
 make install-hooks PROJECT=~/projects/my-project   # Cursor hooks + git pre-push hook

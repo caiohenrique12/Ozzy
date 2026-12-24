@@ -199,6 +199,9 @@ expect "active-run.json gone after clear" 0 "$?"
 out="$(printf '%s\n' '{"status":"aborted","loop_count":0}' | "$S")"
 printf '%s' "$out" | no_followup
 expect "stop no-op on status aborted" 0 "$?"
+out="$(printf '%s\n' '{"status":"error","loop_count":0}' | "$S")"
+printf '%s' "$out" | no_followup
+expect "stop no-op on status error" 0 "$?"
 "$R" clear >/dev/null
 
 # stale active-run TTL removes file and no-ops
@@ -219,11 +222,35 @@ printf '%s' "$out" | no_followup
 [[ ! -f "$state_file" ]]
 expect "stale active-run TTL clears file and no-ops" 0 "$?"
 
+# missing started_at clears stale run
+"$R" start --skill implement >/dev/null
+python3 - "$state_file" <<'PY'
+import json, sys
+p = sys.argv[1]
+with open(p) as f:
+    d = json.load(f)
+del d["started_at"]
+with open(p, "w") as f:
+    json.dump(d, f, indent=2)
+    f.write("\n")
+PY
+out="$(stop_out)"
+printf '%s' "$out" | no_followup
+[[ ! -f "$state_file" ]]
+expect "missing started_at clears active-run" 0 "$?"
+
 # personal-hook cwd: resolve repo via CURSOR_PROJECT_DIR / workspace_roots
 "$R" start --skill implement >/dev/null
 out="$(cd /tmp && env CURSOR_PROJECT_DIR="$T/repo" printf '%s\n' "{\"status\":\"completed\",\"loop_count\":0,\"workspace_roots\":[\"$T/repo\"]}" | "$T/repo/$S")"
 printf '%s' "$out" | has_followup
 expect "stop resolves repo from CURSOR_PROJECT_DIR outside project cwd" 0 "$?"
+"$R" clear >/dev/null
+
+# workspace_roots only (no CURSOR_PROJECT_DIR)
+"$R" start --skill implement >/dev/null
+out="$(cd /tmp && printf '%s\n' "{\"status\":\"completed\",\"loop_count\":0,\"workspace_roots\":[\"$T/repo\"]}" | "$T/repo/$S")"
+printf '%s' "$out" | has_followup
+expect "stop resolves repo from workspace_roots outside project cwd" 0 "$?"
 "$R" clear >/dev/null
 
 export CURSOR_PROJECT_DIR="$T/repo"

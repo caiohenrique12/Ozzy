@@ -18,8 +18,8 @@ command -v python3 >/dev/null 2>&1 || noop
 
 # Max forced continuations (must match hooks.json.example loop_limit).
 MAX_CONTINUATIONS=3
-# Stale run TTL (seconds). Abandoned active-run.json is removed.
-ACTIVE_RUN_TTL_SECONDS=10800  # 3 hours
+# Stale run TTL (seconds). Override: OZZY_STOP_TTL_SECONDS (default 4 hours).
+ACTIVE_RUN_TTL_SECONDS="${OZZY_STOP_TTL_SECONDS:-14400}"
 
 export OZZY_HOOK_INPUT="$input"
 python3 - "$MAX_CONTINUATIONS" "$ACTIVE_RUN_TTL_SECONDS" <<'PY' || noop
@@ -117,26 +117,26 @@ if stored_conv and conv and stored_conv != conv:
     noop()
 
 # TTL on started_at — drop stale runs from aborted /implement sessions.
-started = obj.get("started_at")
-if started:
+def drop_state_and_noop():
     try:
-        s = str(started).replace("Z", "+00:00")
-        started_dt = datetime.fromisoformat(s)
-        if started_dt.tzinfo is None:
-            started_dt = started_dt.replace(tzinfo=timezone.utc)
-        age = (datetime.now(timezone.utc) - started_dt).total_seconds()
-        if age > ttl_seconds:
-            try:
-                os.remove(state_path)
-            except OSError:
-                pass
-            noop()
-    except (ValueError, TypeError):
-        try:
-            os.remove(state_path)
-        except OSError:
-            pass
-        noop()
+        os.remove(state_path)
+    except OSError:
+        pass
+    noop()
+
+started = obj.get("started_at")
+if not started:
+    drop_state_and_noop()
+try:
+    s = str(started).replace("Z", "+00:00")
+    started_dt = datetime.fromisoformat(s)
+    if started_dt.tzinfo is None:
+        started_dt = started_dt.replace(tzinfo=timezone.utc)
+    age = (datetime.now(timezone.utc) - started_dt).total_seconds()
+    if age > ttl_seconds:
+        drop_state_and_noop()
+except (ValueError, TypeError):
+    drop_state_and_noop()
 
 gates = obj.get("gates") or {}
 incomplete = []

@@ -42,6 +42,12 @@ violated convention. `testing` is always included when behavior changes.
 | a CLI / environment rule (if present) | How commands run: host vs container, task-runner targets |
 | `AGENTS.md` | CLI entry (container or host), test commands, project conventions |
 
+After `make upgrade` / `make sync`, if the project has
+`.cursor/rules/development-principles.mdc`, skim it once: when it still mandates
+blanket TDD for every change, align its wording with **spec-first, selective
+test-first** (Ozzy hub skills) so `implementer` is not fighting the rule on
+re-read.
+
 ## Step C — Layer rules
 
 For each predicted layer, open the matching rule file in `.cursor/rules/`.

@@ -93,9 +93,10 @@ blocks that; only this helper may write `active-run.json`):
 "$RS" mark post_fix_verify   # or post_fix_verify=skipped
 ```
 
-**Terminal exit:** On **every** end of `/implement` — success, failure after
-repair caps, Phase 2b exhausted, `no-pr` after Learn, or early stop — run
-`"$RS" clear` so the stop hook never hijacks the next chat.
+**Terminal exit:** After `"$RS" start`, run **`"$RS" clear` on every exit** —
+PR opened, `no-pr` (after Learn), CI still red after 3 repair attempts, Phase 2b
+exhausted, implementer blocked (>30 files / unrecoverable), or user abort. Never
+leave `active-run.json` behind. (Before `start`, there is nothing to clear.)
 
 If neither helper path exists, tell the user to run `make upgrade PROJECT=<path>`
 (or `make install-hooks` / `make install-personal`) from Ozzy; do not write

@@ -62,8 +62,10 @@ alwaysApply: false
 
 - Cap at **15 bullets**. Before adding a 16th, consolidate or prune the weakest
   / obsolete entries in the same edit.
-- Set `globs` when the lesson is path-scoped; leave empty (or omit values) when
-  it is advisory and loaded via the rules manifest / explicit read.
+- Set `globs` when the lesson is path-scoped. Empty `globs` with
+  `alwaysApply: false` does **not** auto-load the file; `implement` / review
+  still pick it up because [rules-manifest.md](../_reference/rules-manifest.md)
+  lists `ozzy-lessons.mdc` under Always read when present.
 
 ## Procedure
 
