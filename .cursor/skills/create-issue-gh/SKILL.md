@@ -1,10 +1,11 @@
 ---
 name: create-issue-gh
 description: >-
-  Creates a GitHub issue with gh whose description is an implementation plan
-  written by the read-only planner subagent (approach, diagrams, TDD
-  slices, WHEN/THEN acceptance criteria, assumptions, tests, risks, out of
-  scope). Asks clarifying questions first when the answers would change scope.
+  Creates a GitHub issue with gh whose description is a lightweight Spec-First
+  plan (the issue is the Spec): approach, diagrams, AC-ordered implementation
+  slices with selective test-first, AC-1..N When/Then criteria, assumptions,
+  tests, risks, out of scope. Asks clarifying questions first when answers
+  would change scope.
   Use when the user asks to create a GitHub issue, open an issue, file a
   ticket, or write an issue as a plan.
 disable-model-invocation: true
@@ -17,7 +18,10 @@ metadata:
 **Start:** Read [workspace.md](../_reference/workspace.md) and print
 the **Workspace profile** (the plan must use this repo's test framework).
 
-File one GitHub issue with `gh`. The issue **description is the implementation plan**. Do not write a plan file in the repo, a chat-only plan, or a comment that holds the plan. Clarifying questions whose answers would change scope are asked **before** the
+File one GitHub issue with `gh`. The issue **description is the Spec** (lightweight
+Spec-First SDD — no external SDD toolkit, no `.specify/` markdown sprawl). Do not
+write a plan file in the repo, a chat-only plan, or a comment that holds the plan.
+Clarifying questions whose answers would change scope are asked **before** the
 plan is written (stop and wait). Anything still unknown is listed in the issue
 under **Assumptions**, marked unconfirmed. Residual risks stay under **Risks /
 open questions**.
@@ -105,7 +109,10 @@ The subagent does not see this chat. Its prompt must include:
   ask the user, and relaunch the planner with the answers. Do not file yet
 - Reuse the existing flow (services, jobs, UI updates). Name real paths, classes/modules, and tests
 - Look at the model, service, controller, and job that already own this behavior, and the tests beside those layers
-- Vertical slices, TDD (failing test before production code), surgical scope
+- **Implementation slices** ordered by behavior / acceptance criteria; surgical
+  scope. Mark `test-first` only for bug-fix or critical-business-logic slices
+  (regression repro, pricing/auth/state machines/webhooks/idempotency) — not
+  blanket red-green-refactor on every slice
 - Models / entities persist; request handlers (controllers, routes, resolvers) orchestrate input/output; services or domain objects hold business logic; jobs enqueue and delegate; query logic lives in the data layer
 - Side effects (jobs, mail, APIs) belong in services, not persistence hooks / model callbacks
 - Migrations run with the project's migration command (inside the container when the project uses one). Never plan a hand-edit of the generated schema file
@@ -115,16 +122,18 @@ The subagent does not see this chat. Its prompt must include:
   - **Flowchart** (`flowchart TD` or `flowchart LR`): main control path after the change — branches, guards, redirects, job enqueue, or slice order. If the repo already has Mermaid docs (e.g. under `docs/`), match their style
   - **Sequence diagram** (`sequenceDiagram`): one critical request/async path — actor(s), controller, service(s), job, DB, or external API. Keep participants to what the slice actually touches
 - Keep node labels short (under ~50 characters). Prefer `participant Foo as Readable name` when the identifier is opaque
-- Fill **Acceptance criteria** with numbered, observable, testable WHEN/THEN
-  (**When** / **Then**) scenarios — each one must be assertable in a test.
-  No vague "should work".
+- Fill **Acceptance criteria** with explicit IDs **`AC-1`**, **`AC-2`**, … in
+  testable **When … / Then …** format — each must be assertable in a behavior
+  test (integration/request/system or E2E). No vague "should work".
 - Anything still unknown goes under **Assumptions**, each line marked
   `[unconfirmed]`. Do not silently guess those into Approach or Slices.
   Residual risks (not unanswered scope) stay under **Risks / open questions**.
 - Return **only** the plan in the template below, with every section filled. Write `none` when a section does not apply.
 
 ```text
-## Implementation plan
+## Spec (implementation plan)
+
+The GitHub issue body **is** the Spec. No separate spec files.
 
 ### Approach
 <2–5 sentences: chosen approach and why it fits the existing code>
@@ -143,9 +152,13 @@ sequenceDiagram
   ...
 ```
 
-### Slices (in TDD order)
-1. **<slice name>** — layer: <models|controllers|services|jobs|views|…>
-   - Test first: `<test path from profile>` — <what it asserts>
+### Implementation slices
+Ordered by behavior / AC (not blanket TDD). Note **test-first** only when the
+slice is a bug fix or critical business logic; otherwise behavior-first
+(integration/request specs + E2E as needed).
+1. **<slice name>** — satisfies: AC-1, AC-2 — layer: <models|controllers|…>
+   - Test strategy: `behavior-first` | `test-first` (reason if test-first)
+   - Verification: `<integration/request/system spec or E2E path>` — <what it proves>
    - Code: `<code path>` — <what changes>
 2. …
 
@@ -157,12 +170,12 @@ sequenceDiagram
 <none | migration name + columns/indexes, run via the profile's migration command (e.g. make migrate)>
 
 ### Acceptance criteria
-Numbered WHEN/THEN (When/Then) scenarios. Observable and testable; one test will be written for each (red first) during `/implement`.
-1. **When** <precondition / action the user or system takes> **Then** <observable outcome>
-2. …
+Explicit IDs, observable and testable **When … / Then …** scenarios:
+- **AC-1** — **When** <precondition / action> **Then** <observable outcome>
+- **AC-2** — …
 
 ### Tests
-- Framework (from AGENTS.md / project config): <types and paths; map each acceptance criterion to a test>
+- Framework (from AGENTS.md / project config): <types and paths; map each AC-* to verification — prefer integration/request specs and E2E over mock-heavy unit tests>
 - E2E needed? <yes/no + reason>
 
 ### Assumptions
@@ -199,10 +212,10 @@ Do not pass `--label`, `--assignee`, or `--milestone` unless the user asks.
 ## Step 6 — Return the issue URL
 
 Before filing, check the returned plan has every section heading that
-`implement` Phase 0 requires (Approach, Slices (in TDD order), Files to touch,
-Migrations, **Acceptance criteria**, Tests with **E2E needed?**, **Assumptions**,
-Risks / open questions, Out of scope). Missing → send it back to the same
-subagent once; do not patch it yourself.
+`implement` Phase 0 requires (Approach, **Implementation slices**,
+Files to touch, Migrations, **Acceptance criteria** with `AC-*` IDs, Tests with
+**E2E needed?**, **Assumptions**, Risks / open questions, Out of scope). Missing →
+send it back to the same subagent once; do not patch it yourself.
 
 Reply with the issue URL, one sentence on what the plan schedules, and the next
 step (`/implement #<N>`). Do not paste the full plan again.

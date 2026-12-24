@@ -1,11 +1,10 @@
 ---
 name: implement
 description: >-
-  Ships a GitHub issue end to end: issue-plan gate → rules → branch → TDD via
-  the implementer subagent → parallel review + UI verification →
-  fix cycles with CI repair → CI-gated PR. Project-agnostic (reads AGENTS.md,
-  Makefile). Use when the user says implement #N, ship issue N, or work an
-  issue into a PR.
+  Ships a GitHub issue end to end: Spec gate → rules → branch → spec-driven
+  (AC-guided) implementer with selective test-first → parallel review + UI
+  verification → fix cycles with CI repair → CI-gated PR. Project-agnostic.
+  Use when the user says implement #N, ship issue N, or work an issue into a PR.
 disable-model-invocation: true
 metadata:
   argument-hint: "<issue> [implement-with=<alias>] [review-with=<alias>] [e2e-with=<alias>] [no-pr] [no-review]"
@@ -25,8 +24,9 @@ Shared references (read when the phase needs them):
 [models.md](../_reference/models.md) ·
 [subagents.md](../_reference/subagents.md)
 
-The implementation plan already lives in the issue body (written by
-`create-issue-gh`). **Do not plan.** Pass the issue body through as the plan.
+The **Spec** already lives in the issue body (written by `create-issue-gh`).
+**Do not plan** and do not add spec files — the issue is the Spec (lightweight
+Spec-First SDD). Pass the body through unchanged.
 
 ## Pipeline (fixed order)
 
@@ -126,11 +126,13 @@ Reuse the existing six subagents only — do not invent new ones.
    `gh` fails (auth, not found) → report and stop, unless the user pasted the
    issue body in chat.
 
-2. **Plan check.** The body must contain: **Approach**, **Slices (in TDD
-   order)**, **Files to touch**, **Migrations**, **Acceptance criteria**,
+2. **Spec / plan check.** The body must contain: **Approach**,
+   **Implementation slices** (legacy heading **Slices (in TDD order)** still
+   accepted on older issues), **Files to touch**, **Migrations**, **Acceptance
+   criteria** with **`AC-*` IDs** (legacy numbered When/Then still accepted),
    **Tests** (with **E2E needed?**), **Assumptions**, **Risks / open questions**,
-   **Out of scope**. Missing → stop: "this issue has no implementation plan;
-   run `create-issue-gh`". Do not invent one.
+   **Out of scope**. Missing → stop: "this issue has no Spec / implementation
+   plan; run `create-issue-gh`". Do not invent one.
    A **Risks / open questions** item, or a **Assumptions** entry marked
    `[unconfirmed]`, that would change a slice → stop and ask. Do not edit
    the issue to answer it. Do not implement on an unconfirmed assumption that
@@ -142,7 +144,7 @@ Reuse the existing six subagents only — do not invent new ones.
    ## Issue summary
    - #N: <title> (<url>) — state, labels
    - Plan: <issue body, unchanged>
-   - Acceptance criteria: the numbered When/Then list, unchanged
+   - Acceptance criteria: AC-1..N When/Then list, unchanged
    - Assumptions: <list or none>
    - Out of scope: <plan's Out of scope>
    - E2E needed: yes | no (from the plan)
@@ -180,22 +182,30 @@ not see this chat — its prompt must contain:
 
 - Workspace profile, Issue summary (plan verbatim), `## Rules loaded`
 - Working branch name; "do not commit, push, or switch branches"
-- Follow the plan slice by slice; report deviations, never rewrite the plan
-- TDD per slice; surgical scope; ≤ 30 files versus base or stop and report
-- Each numbered **Acceptance criterion** becomes a test in the project's test
-  framework (from AGENTS.md / project config) that **fails first** (red)
-  before production code for that criterion. Assert the WHEN/THEN as written
+- Follow **Implementation slices** by behavior / AC; report deviations, never
+  rewrite the Spec. Respect **Out of scope** strictly.
+- **Spec-driven (AC-guided) implementation** — see implementer agent:
+  - **Test-first (mandatory only for):** bug fixes (failing regression first) and
+    critical business logic (pricing/calculations, auth/permissions, state machines,
+    webhooks/idempotency).
+  - **Behavior-first** for UI/Hotwire, CSS, simple CRUD, scaffolds, configs,
+    straightforward refactors — implement then verify with integration/request/system
+    specs + `browser-qa` when E2E applies.
+  - Prefer integration/request specs and E2E over mock-heavy unit tests.
+- Surgical scope; ≤ 30 files versus base or stop and report
+- Before finishing: **Spec → Code → Test traceability** — every `AC-*` has
+  implementation + verification; nothing from Out of scope leaked in
 - Project conventions from the project's rules and `AGENTS.md` (base classes,
   folder layout, naming); persistence hooks / callbacks only normalize, side
   effects live in services/jobs; migrations via `schema-via-migrations`
 - Done = gates **G1** and **G2** of [quality-gates.md](../_reference/quality-gates.md),
-  returned as `## Implementation report` + `## Evidence` with a
-  **criterion → test** map (every criterion listed)
+  returned as `## Implementation report` + `## Evidence` with an
+  **AC → verification** map (every AC listed; note test-first regressions)
 - Anti-cheat and the autonomous repair loop apply inside the subagent too
 
 **After Phase 1 (you):** check the Evidence block (exit codes, coverage, file
-count, criterion → test). Run `git diff --stat <base>...` yourself. Missing
-evidence, a criterion without a test, or a red suite → resume the same
+count, AC → verification). Run `git diff --stat <base>...` yourself. Missing
+evidence, an AC without verification, failed traceability, or a red suite → resume the same
 subagent once with the gap; still red → **escalate once**: relaunch the
 `implementer` at the escalation target (one effort step above its pin,
 resolved in models.md) with a short summary of what failed and the failing output.
@@ -213,7 +223,7 @@ they can share the checkout). Omit Task `model` unless the matching flag was set
 
 | Subagent | When | Prompt includes |
 |----------|------|-----------------|
-| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (including Acceptance criteria), Rules loaded |
+| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (AC-1..N, Out of scope), Rules loaded; **Spec-to-diff** anti-drift |
 | `browser-qa` (`e2e-with`) | views / UI components / interactive or multi-step flows changed, or plan says **E2E needed: yes** | dev URL, journeys from acceptance criteria, clean state, credentials |
 
 Before `browser-qa`: make sure the stack is up (profile start command, e.g. `make up` —
@@ -282,7 +292,7 @@ first try, **skip** `/learn` (zero extra tokens).
 
 - [ ] Phase 0: issue fetched · plan sections present (including Acceptance criteria and Assumptions) · no blocking question or unconfirmed assumption that changes a slice · rules read in full
 - [ ] Branch: non-default branch before any edit; active-run started; no commit/push yet
-- [ ] Phase 1: Evidence checked (suite green, coverage, lint, ≤ 30 files, every criterion → a red-first test); CI repair ≤ 3 attempts if needed
+- [ ] Phase 1: Evidence checked (suite green, coverage, lint, ≤ 30 files, AC → verification traceability, no out-of-scope leakage); CI repair ≤ 3 attempts if needed
 - [ ] Phase 2: reviewer ∥ browser-qa launched together (or skip reason stated)
 - [ ] Phase 2b: ≤ 2 fix cycles; each edit followed by focused post-fix verification
 - [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue; active-run cleared

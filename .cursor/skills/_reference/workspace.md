@@ -32,7 +32,7 @@ manifest, and the test directories (e.g. `test/`, `tests/`, `spec/`, `__tests__/
 
 Coverage: look for a coverage tool and threshold in the project's test config and respect it if set.
 
-External/HTTP tests: stub the network — never hit production services in CI or TDD loops.
+External/HTTP tests: stub the network — never hit production services in CI or tight test loops.
 
 ## 3. Local CI before PR
 

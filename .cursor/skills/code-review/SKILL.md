@@ -92,6 +92,9 @@ Workspace profile, `<base>`, scope summary, `## Rules loaded`, and:
 - Priority: development principles → layer boundaries → anti-patterns
   ([anti-patterns.md](anti-patterns.md)) → layer conventions → security /
   performance.
+- When an issue / Spec was passed: **Spec-to-diff (anti-spec-drift)** — verify
+  each `AC-*` is satisfied by the diff and covered by behavior tests; flag
+  out-of-scope additions and brittle mock-heavy unit tests (see `reviewer` agent).
 - Output: the `## Review` block (Summary + P0 / P1 / P2-P3 + Positive
   observations), each finding **What → Where (file:line) → Rule → Why → How**,
   ending with `Verdict: APPROVE | FIX_REQUIRED`.
@@ -160,7 +163,8 @@ P2/P3.
 Launch **`implementer`** with the `implement-with` model and the merged
 Phase 1 findings (P0, then P1, from all three sources; P2/P3 only if the user
 asked). Each finding keeps its source tag. Also pass the Workspace
-profile and `## Rules loaded`. Surgical fixes, TDD when adding behavior, no
+profile and `## Rules loaded`. Surgical fixes; **selective test-first** only for
+bugs and critical business logic; otherwise behavior-first verification, no
 commit. It returns `## Evidence` ([quality-gates.md](../_reference/quality-gates.md)
 G1 + G2). Check it, then summarize `git diff --stat`.
 
@@ -200,6 +204,7 @@ the user asks — list anything still open.
 
 ## Review checklist (for the reviewer prompt)
 
+- [ ] **Spec-to-diff:** each `AC-*` satisfied and covered by behavior tests; no out-of-scope leakage; no mock-heavy unit-test bloat
 - [ ] Surgical scope, KISS/YAGNI, no premature abstraction
 - [ ] Layer SRP; persistence hooks / callbacks normalization-only; side effects in services/jobs
 - [ ] Anti-patterns avoided; matching `.cursor/rules/` applied per path

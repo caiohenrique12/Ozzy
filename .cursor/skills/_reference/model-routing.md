@@ -17,7 +17,7 @@ agentic coding (see [Measuring](#measuring)).
 | Tier | Effort | Use it for | Never use it for |
 |------|--------|------------|------------------|
 | `cheap` | `low`, where the model exposes it | Mechanical, checkable work: searching, inventorying files and symbols, reading logs, running commands | Deciding scope, judging correctness or security, writing production code |
-| `standard` | `medium` | Normal work: TDD implementation, first-pass review, writing the investigation note | Planning, risky changes |
+| `standard` | `medium` | Normal work: spec-driven implementation, first-pass review, writing the investigation note | Planning, risky changes |
 | `deep` | `high` | Planning, hard debugging, review of risky changes (class `L`), the escalation retry | Anything mechanical |
 
 **Ceiling.** `max` is never used. `xhigh` is never a default: it is allowed
@@ -42,7 +42,7 @@ standard (see models.md).
 | Write commit messages and PR text | none (short output) | the orchestrator |
 | Diagnose a failure (`fix` Phase 1: reproduce, read the log tail) | none (tool calls) | the orchestrator |
 | Write the implementation plan | `deep` | `planner` |
-| Implement a slice with TDD | `standard`, escalate once | `implementer` |
+| Implement a slice (AC-guided) | `standard`, escalate once | `implementer` |
 | Review a diff | `standard`; `deep` for class `L` | `reviewer`. `code-review` also launches Cursor `bugbot` and `security-review` in the same message (their models, no `review-with=`) |
 | Re-review after fixes | `deep` | `reviewer`, and in `code-review` the same parallel `bugbot` and `security-review` |
 | Investigation note from a log summary | `standard`, escalate once | Task on the models.md alias |

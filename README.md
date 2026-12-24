@@ -20,8 +20,8 @@ Skills with `disable-model-invocation: true` **run only when you type the `/` co
 
 | Skill | What it does | How to invoke |
 |-------|--------------|---------------|
-| `create-issue-gh` | Opens a GitHub issue with `gh`. Asks and waits first when answers would change scope. The body is the implementation plan (Approach, diagrams, TDD-ordered slices, When/Then acceptance criteria, Assumptions, tests, risks, out of scope) — the input contract for `implement`. | `/create-issue-gh` only |
-| `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → up to two fix cycles with post-fix verification → autonomous local CI repair (≤ 3 attempts) → PR with green local CI → conditional `/learn`. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `create-issue-gh` | Opens a GitHub issue with `gh`. The body **is the Spec** (lightweight Spec-First SDD): Approach, diagrams, AC-ordered implementation slices (selective test-first), `AC-1`… When/Then criteria, Assumptions, tests, risks, out of scope — input contract for `implement`. | `/create-issue-gh` only |
+| `implement` | Issue → PR: Spec gate → rules → branch → AC-guided implement (selective test-first) → review + UI in parallel → fix cycles + CI repair → PR → conditional `/learn`. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
 | `learn` | Records one non-obvious, **repo-local** lesson after real rework (CI/E2E or review fix). Prefers tests/hooks over prose. Skipped when everything passed first try. | `/learn` only (also called by `implement` when rework occurred) |
 | `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
 | `create-pr` | Commits shippable work, requires at most 30 files and green local CI, pushes, and opens the PR with `gh`. | `/create-pr` only |
@@ -64,14 +64,14 @@ Aliases, usage pools (Cursor vs third-party), and the effort ceiling (**high**; 
 
 ## `/implement` flow
 
-The plan already lives in the issue body (written by `/create-issue-gh`). `implement` **does not plan**: it uses the body as-is. If required sections are missing (Approach, Slices in TDD order, Files to touch, Migrations, **Acceptance criteria**, Tests with **E2E needed?**, **Assumptions**, Risks / open questions, Out of scope), the run stops and asks you to run `/create-issue-gh`. Each acceptance criterion becomes a test in the project's test framework (AGENTS.md / project config) that fails first (red) before implementation; the Evidence block maps criterion → test.
+The **Spec** lives in the issue body (written by `/create-issue-gh`). `implement` **does not plan**: it uses the body as-is (no external SDD toolkit). Required sections: Approach, **Implementation slices**, Files to touch, Migrations, **Acceptance criteria** (`AC-*`), Tests with **E2E needed?**, **Assumptions**, Risks, Out of scope — otherwise run `/create-issue-gh`. Work is **AC-guided** with **selective test-first** (bugs and critical business logic only); other work is behavior-first with integration/request specs and E2E. Evidence maps **AC → verification** and confirms nothing from Out of scope leaked in.
 
 ```mermaid
 flowchart TD
   A["/create-issue-gh<br/>planner"] --> B["/implement #N"]
   B --> C["Phase 0 — issue + rules"]
   C --> D["Working branch + active-run"]
-  D --> E["Phase 1 — implementer<br/>TDD + Evidence + CI repair ≤3"]
+  D --> E["Phase 1 — implementer<br/>Spec-driven + CI repair ≤3"]
   E --> F["Phase 2 — in parallel, read-only"]
   F --> G["reviewer"]
   F --> H["browser-qa<br/>if the issue touches UI / E2E"]
@@ -191,14 +191,14 @@ One definition of "done" for every skill that writes code or opens a PR. Command
 
 | Gate | Rule |
 |------|------|
-| **G1 — Tests** | The profile's full suite exits **0**. No new `skip`, no weakened assertions (**anti-cheat**). If the project sets a coverage threshold (AGENTS.md / config), the run must meet it. Each acceptance criterion has a test in the project's framework, written red first. |
+| **G1 — Tests** | The profile's full suite exits **0**. No new `skip`, no weakened assertions (**anti-cheat**). If the project sets a coverage threshold (AGENTS.md / config), the run must meet it. Each `AC-*` has behavior verification; **test-first** is mandatory only for bug fixes and critical business logic — otherwise behavior-first with integration/request specs and E2E preferred over mock-heavy unit tests. |
 | **G2 — Lint** | Autocorrect only in write phases (e.g. `make fix_lint`). Review and audit use a check-only command (e.g. `make lint`, or the project's linter without its fix flag). |
 | **G3 — Size** | The PR changes **at most 30 files** versus its base (tests count). Over that: do not run CI, do not push; suggest a split (Cursor's `/split-to-prs` can help). |
 | **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`, `make run_ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. On failure during `/implement`, repair autonomously (specific failing check → fix → full CI) up to **3** attempts. |
 | **G5 — Git** | No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`). |
 | **G6 — retired** | Formerly *Verified HEAD*: a marker from `ozzy-verify.sh run` before `git push` / `gh pr create`. Removed; the gate before a push is G4 (green local CI). |
 
-Every subagent that writes or verifies returns an **Evidence** block (branch, files, test command → exit code, coverage, lint, criterion → test). The orchestrator checks it and still runs one cheap check before the next phase.
+Every subagent that writes or verifies returns an **Evidence** block (branch, files, test command → exit code, coverage, lint, AC → verification, out-of-scope check). The orchestrator checks it and still runs one cheap check before the next phase.
 
 ## Layout
 

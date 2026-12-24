@@ -10,9 +10,16 @@ Commands come from the **Workspace profile** (`workspace.md`).
 - Coverage: if the project sets a coverage threshold (see AGENTS.md / project
   config), the run meets it. Never lower the threshold or add coverage skips
   to hide new code.
-- When the issue has **Acceptance criteria**, each numbered WHEN/THEN has a
-  test in the project's test framework (from AGENTS.md / project config) that
-  was written **red first**, then made green. No criterion left untested.
+- **Spec-First (issue = Spec):** when the issue has **Acceptance criteria**
+  (`AC-1` … `AC-N`), each **When / Then** must have **implementation** and
+  **behavior verification** (integration/request/system spec, or E2E) in the
+  project's test framework (AGENTS.md / config). No AC left uncovered.
+- **Selective test-first:** regression tests **must** fail before the fix for
+  bug-fix slices and critical business logic (pricing/calculations, auth/permissions,
+  state machines, webhooks/idempotency). Other slices are behavior-first — no
+  blanket red-green-refactor requirement.
+- Prefer integration/request specs and E2E over mock-heavy unit tests tied to
+  implementation detail.
 
 ## Anti-cheat (hard)
 
@@ -89,9 +96,10 @@ Do not accept "tests pass" without evidence. Subagents end with:
 - Files changed: <n> (git diff --stat <base>... | tail -1)
 - Tests: <command> → exit <code>, <passed>/<total>, coverage <x%>
 - Lint: <command> → exit <code>
-- Criteria → tests:
-  - C1: <test path or name> (red then green)
-  - C2: …
+- AC → verification:
+  - AC-1: <integration/request/system spec or E2E path> (test-first | behavior-first)
+  - AC-2: …
+- Out of scope respected: <yes | list leakage>
 - Not verified / blockers: <list or "none">
 ```
 
