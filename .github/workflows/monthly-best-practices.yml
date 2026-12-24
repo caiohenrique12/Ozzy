@@ -1,0 +1,99 @@
+# Monthly reminder: propose a best-practices review for the Ozzy harness.
+# Does not change code — opens or updates a labeled issue for maintainers.
+name: Monthly best-practices proposal
+
+on:
+  schedule:
+    # 12:00 UTC on the 1st of each month
+    - cron: "0 12 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or refresh best-practices issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "Monthly Ozzy best-practices review";
+            const label = "best-practices";
+            const body = [
+              "## Monthly best-practices proposal",
+              "",
+              "This issue is opened automatically so Ozzy keeps tightening **deterministic**",
+              "enforcement (tests, linters, hooks) over prose rules.",
+              "",
+              "### Suggested checklist",
+              "",
+              "- [ ] Review `/implement` repair + post-fix verification loops for gaps or flaky guidance",
+              "- [ ] Confirm `ozzy-stop` / `ozzy-run-state` / `ozzy-guard` still match Cursor hook docs",
+              "- [ ] Skim `_reference/quality-gates.md` and `model-routing.md` for drift vs agent pins",
+              "- [ ] Prune consumer `ozzy-lessons.mdc` examples / docs if lessons became obsolete",
+              "- [ ] Prefer a new hook or check over a new bullet in skills when a mistake repeats",
+              "- [ ] Re-run `make check` and `make test-hooks` on `main`",
+              "",
+              "### Out of scope for this issue",
+              "",
+              "- Shipping unrelated product features",
+              "- Storing secrets or cross-repo \"memory\" outside a project",
+              "",
+              "_Workflow: `.github/workflows/monthly-best-practices.yml`_",
+            ].join("\n");
+
+            // Ensure label exists
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: label,
+              });
+            } catch (e) {
+              if (e.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label,
+                  color: "0E8A16",
+                  description: "Recurring harness / practices review",
+                });
+              } else {
+                throw e;
+              }
+            }
+
+            const open = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: label,
+              per_page: 20,
+            });
+            const existing = open.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: [
+                  "Monthly ping — please walk the checklist above.",
+                  "",
+                  `Triggered by workflow run ${context.runId}.`,
+                ].join("\n"),
+              });
+              core.info(`Commented on existing issue #${existing.number}`);
+              return;
+            }
+
+            const created = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              labels: [label],
+            });
+            core.info(`Opened issue #${created.data.number}`);

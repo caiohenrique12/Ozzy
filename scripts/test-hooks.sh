@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test the ozzy hooks in a throwaway git repo (no network, nothing outside $TMPDIR).
-# Covers: ozzy-guard.sh decisions (no push lock), ozzy-verify.sh run/check, and the real pre-push hook.
+# Covers: ozzy-guard.sh, ozzy-verify.sh, ozzy-stop.sh, ozzy-run-state.sh,
+# hooks.json merge, and the real pre-push hook.
 set -uo pipefail
 OZZY_ROOT="${OZZY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 command -v python3 >/dev/null 2>&1 || { echo "test-hooks needs python3"; exit 2; }
@@ -14,6 +15,7 @@ bash "$OZZY_ROOT/scripts/install-hooks.sh" "$T/repo" >/dev/null
 printf '.cursor/\n' >> .git/info/exclude        # installed files are not project changes
 echo one > a.txt && git add a.txt && git commit -qm one
 G=.cursor/hooks/ozzy-guard.sh; V=.cursor/hooks/ozzy-verify.sh
+S=.cursor/hooks/ozzy-stop.sh; R=.cursor/hooks/ozzy-run-state.sh
 
 pass=0; fail=0
 ok()  { pass=$((pass+1)); printf 'PASS  %s\n' "$1"; }
@@ -26,6 +28,20 @@ mcp() { python3 -c 'import json,sys; print(json.dumps({"tool_name":sys.argv[1],"
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["permission"])'; }
 expect() { # $1 label, $2 expected, $3 actual
   [[ "$2" == "$3" ]] && ok "$1" || bad "$1" "expected $2, got $3"; }
+stop_out() { # stdin payload optional via $1 file; default minimal completed
+  local payload="${1:-}"
+  if [[ -n "$payload" ]]; then
+    cat "$payload" | "$S"
+  else
+    printf '%s\n' '{"status":"completed","loop_count":0}' | "$S"
+  fi
+}
+has_followup() {
+  python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("followup_message") else 1)'
+}
+no_followup() {
+  python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if not d.get("followup_message") else 1)'
+}
 
 # --- guard: no push lock ---------------------------------------------------------
 # Pushes and PR creation are gated by the create-pr skill's green local CI,
@@ -54,6 +70,8 @@ expect "OZZY_SKIP_GATE from the agent is denied"  deny  "$(perm 'OZZY_SKIP_GATE=
 expect "writing a marker by hand is denied"       deny  "$(perm 'echo sha=x > .git/ozzy/verified-abc')"
 expect "editing .git/hooks is denied"             deny  "$(perm 'rm .git/hooks/pre-push')"
 expect "changing core.hooksPath is denied"        deny  "$(perm 'git config core.hooksPath /dev/null')"
+# run-state helper itself is allowed (command string does not write .git/ozzy inline)
+expect "ozzy-run-state.sh invocation is allowed"  allow "$(perm '.cursor/hooks/ozzy-run-state.sh start --skill implement')"
 
 # --- guard: MCP ---------------------------------------------------------------------
 expect "MCP push_files asks"                      ask   "$(mcp push_files)"
@@ -87,6 +105,100 @@ git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push allows
 git commit -q --allow-empty -m five
 git push -q origin HEAD:refs/heads/work >/dev/null 2>&1; expect "pre-push allows the next tip without a marker" 0 "$?"
 git push -q origin --delete work >/dev/null 2>&1; expect "branch deletion still works" 0 "$?"
+
+# --- hooks.json install contents -----------------------------------------------------
+python3 - <<'PY'
+import json, sys
+h=json.load(open(".cursor/hooks.json"))
+events=h.get("hooks") or {}
+ok = (
+  any("ozzy-guard.sh" in (e.get("command") or "") for e in events.get("beforeShellExecution", []))
+  and any("ozzy-stop.sh" in (e.get("command") or "") for e in events.get("stop", []))
+  and (events.get("stop") or [{}])[0].get("loop_limit") == 3
+)
+sys.exit(0 if ok else 1)
+PY
+expect "hooks.json includes guard + stop (loop_limit 3)" 0 "$?"
+
+# --- hooks.json merge preserves project hooks ----------------------------------------
+python3 - <<'PY'
+import json
+path=".cursor/hooks.json"
+h=json.load(open(path))
+h.setdefault("hooks", {}).setdefault("afterFileEdit", []).append(
+  {"command": ".cursor/hooks/project-format.sh"}
+)
+# Simulate an older Ozzy stop without loop_limit to ensure upsert updates it
+h["hooks"]["stop"] = [{"command": ".cursor/hooks/ozzy-stop.sh"}]
+json.dump(h, open(path,"w"), indent=2)
+PY
+bash "$OZZY_ROOT/scripts/install-hooks.sh" "$T/repo" >/dev/null
+python3 - <<'PY'
+import json, sys
+h=json.load(open(".cursor/hooks.json"))
+hooks=h["hooks"]
+has_project = any(
+  (e.get("command") or "").endswith("project-format.sh")
+  for e in hooks.get("afterFileEdit", [])
+)
+stops = hooks.get("stop") or []
+ozzy_stops = [e for e in stops if "ozzy-stop.sh" in (e.get("command") or "")]
+ok = has_project and len(ozzy_stops) == 1 and ozzy_stops[0].get("loop_limit") == 3
+sys.exit(0 if ok else 1)
+PY
+expect "merge keeps project hooks and upserts ozzy-stop" 0 "$?"
+
+# --- run-state + stop hook -----------------------------------------------------------
+out="$(stop_out)"; printf '%s' "$out" | no_followup
+expect "stop is no-op without active-run.json" 0 "$?"
+
+"$R" start --skill implement --issue 42 >/dev/null
+[[ -f "$(git rev-parse --git-common-dir)/ozzy/active-run.json" ]]
+expect "run-state start writes active-run.json" 0 "$?"
+
+out="$(stop_out)"
+printf '%s' "$out" | has_followup
+expect "stop followups when gates pending" 0 "$?"
+printf '%s' "$out" | grep -q 'local_ci'
+expect "followup mentions pending gate" 0 "$?"
+
+# Cap at 3 continuations (script counter; loop_limit in hooks.json is separate)
+"$R" clear >/dev/null
+"$R" start --skill implement >/dev/null
+for i in 1 2 3; do
+  out="$(stop_out)"
+  printf '%s' "$out" | has_followup || { bad "continuation $i should follow up" "no followup"; break; }
+done
+# After 3 bumps, stop_continuations == 3 → next stop is no-op
+out="$(stop_out)"
+printf '%s' "$out" | no_followup
+expect "stop caps at 3 continuations" 0 "$?"
+
+"$R" clear >/dev/null
+"$R" start --skill implement >/dev/null
+"$R" mark local_ci post_fix_verify >/dev/null
+out="$(stop_out)"
+printf '%s' "$out" | no_followup
+expect "stop no-op when all gates done" 0 "$?"
+
+"$R" clear >/dev/null
+"$R" start --skill implement >/dev/null
+"$R" set next_step='run make run_ci then mark local_ci' >/dev/null
+"$R" mark local_ci >/dev/null
+"$R" mark post_fix_verify=skipped >/dev/null
+out="$(stop_out)"
+printf '%s' "$out" | no_followup
+expect "skipped post_fix_verify counts as complete" 0 "$?"
+"$R" clear >/dev/null
+expect "run-state clear removes active-run" 0 "$?"
+[[ ! -f "$(git rev-parse --git-common-dir)/ozzy/active-run.json" ]]
+expect "active-run.json gone after clear" 0 "$?"
+
+# Idempotent upgrade path (sync not required here; install-hooks twice is enough)
+bash "$OZZY_ROOT/scripts/install-hooks.sh" "$T/repo" >/dev/null
+bash "$OZZY_ROOT/scripts/install-hooks.sh" "$T/repo" >/dev/null
+[[ -x .cursor/hooks/ozzy-stop.sh && -x .cursor/hooks/ozzy-run-state.sh ]]
+expect "install-hooks idempotent and installs stop+run-state" 0 "$?"
 
 echo; echo "$pass passed, $fail failed"
 [[ $fail -eq 0 ]]

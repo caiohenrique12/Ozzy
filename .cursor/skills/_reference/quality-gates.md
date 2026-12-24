@@ -14,6 +14,33 @@ Commands come from the **Workspace profile** (`workspace.md`).
   test in the project's test framework (from AGENTS.md / project config) that
   was written **red first**, then made green. No criterion left untested.
 
+## Anti-cheat (hard)
+
+Never "make green" by cheating the suite or the gates:
+
+- Do not weaken or delete assertions, broaden matchers to hide failures, or
+  replace a failing expectation with a tautology.
+- Do not add `skip` / `xit` / `pending` / `omit` (or equivalent) to silence a
+  failing test you introduced or broke.
+- Do not lower coverage thresholds, add coverage exclusion comments for new
+  code, or bypass lint/CI jobs to hide regressions.
+- Do not disable hooks (`--no-verify`, `OZZY_SKIP_GATE`, removing hook
+  entries) to push past a red gate.
+
+Fix the product code or the test's legitimate expectation instead.
+
+## Autonomous local CI / test repair
+
+When local tests, lint, or the profile CI command fail during `implement`
+(Phases 1, 2b, or 3) or equivalent write flows:
+
+1. Diagnose from the failing output (tail + failing sections).
+2. Re-run the **specific** failing test or lint check first.
+3. Fix the root cause (respecting Anti-cheat).
+4. Re-run **full** local CI.
+5. At most **3 attempts**. Still red → stop with a diagnosis; do not ask the
+   user between attempts.
+
 ## G2 — Lint
 
 - Autocorrect only in **write** phases: profile lint-fix command (e.g.

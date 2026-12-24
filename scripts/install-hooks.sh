@@ -1,24 +1,29 @@
 #!/usr/bin/env bash
-# Install the ozzy hooks into a project:
-#   .cursor/hooks/ozzy-guard.sh, ozzy-verify.sh   (Cursor safety hook; verify script used by fix)
-#   .cursor/hooks.json                            (created only when missing)
-#   <git hooks dir>/pre-push                      (no-op; replaces the old push lock, only when none exists)
+# Install / upgrade the ozzy hooks into a project:
+#   .cursor/hooks/ozzy-guard.sh, ozzy-verify.sh, ozzy-stop.sh, ozzy-run-state.sh
+#   .cursor/hooks.json   (created or safely merged with hooks/hooks.json.example)
+#   <git hooks dir>/pre-push  (no-op; replaces the old push lock, only when none exists)
+#
+# Idempotent: re-running updates Ozzy scripts and upserts Ozzy hook entries
+# without removing project-specific hooks.
 set -euo pipefail
 OZZY_ROOT="${OZZY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 PROJECT="${1:-}"
 [[ -n "$PROJECT" ]] || { echo "Usage: install-hooks.sh /path/to/project" >&2; exit 1; }
 
+PROJECT="$(cd "$PROJECT" && pwd)"
+
 mkdir -p "$PROJECT/.cursor/hooks"
-for f in ozzy-guard.sh ozzy-verify.sh; do
+for f in ozzy-guard.sh ozzy-verify.sh ozzy-stop.sh ozzy-run-state.sh; do
   cp -f "$OZZY_ROOT/hooks/$f" "$PROJECT/.cursor/hooks/$f"
   chmod +x "$PROJECT/.cursor/hooks/$f"
+  echo "installed $PROJECT/.cursor/hooks/$f"
 done
-if [[ -f "$PROJECT/.cursor/hooks.json" ]]; then
-  echo "$PROJECT/.cursor/hooks.json exists — merge hooks/hooks.json.example by hand (beforeShellExecution + beforeMCPExecution)"
-else
-  cp "$OZZY_ROOT/hooks/hooks.json.example" "$PROJECT/.cursor/hooks.json"
-  echo "created $PROJECT/.cursor/hooks.json"
-fi
+
+# Merge (or create) hooks.json so project-specific hooks are preserved.
+python3 "$OZZY_ROOT/scripts/merge-hooks-json.py" \
+  "$OZZY_ROOT/hooks/hooks.json.example" \
+  "$PROJECT/.cursor/hooks.json"
 
 if git -C "$PROJECT" rev-parse --git-dir >/dev/null 2>&1; then
   hooks_dir="$(git -C "$PROJECT" rev-parse --git-path hooks)"

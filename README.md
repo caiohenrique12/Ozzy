@@ -21,7 +21,8 @@ Skills with `disable-model-invocation: true` **run only when you type the `/` co
 | Skill | What it does | How to invoke |
 |-------|--------------|---------------|
 | `create-issue-gh` | Opens a GitHub issue with `gh`. Asks and waits first when answers would change scope. The body is the implementation plan (Approach, diagrams, TDD-ordered slices, When/Then acceptance criteria, Assumptions, tests, risks, out of scope) — the input contract for `implement`. | `/create-issue-gh` only |
-| `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → at most one fix round → PR with green local CI. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `implement` | Takes an issue to a PR: plan gate → rules → branch → TDD → review and UI in parallel → up to two fix cycles with post-fix verification → autonomous local CI repair (≤ 3 attempts) → PR with green local CI → conditional `/learn`. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `learn` | Records one non-obvious, **repo-local** lesson after real rework (CI/E2E or review fix). Prefers tests/hooks over prose. Skipped when everything passed first try. | `/learn` only (also called by `implement` when rework occurred) |
 | `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
 | `create-pr` | Commits shippable work, requires at most 30 files and green local CI, pushes, and opens the PR with `gh`. | `/create-pr` only |
 | `code-review` | Orchestrates review → fix → re-review → last-round fix via subagents. Pass `read-only` for findings only, with no file edits. | Automatic or `/code-review` |
@@ -69,19 +70,20 @@ The plan already lives in the issue body (written by `/create-issue-gh`). `imple
 flowchart TD
   A["/create-issue-gh<br/>planner"] --> B["/implement #N"]
   B --> C["Phase 0 — issue + rules"]
-  C --> D["Working branch"]
-  D --> E["Phase 1 — implementer<br/>TDD + Evidence"]
+  C --> D["Working branch + active-run"]
+  D --> E["Phase 1 — implementer<br/>TDD + Evidence + CI repair ≤3"]
   E --> F["Phase 2 — in parallel, read-only"]
   F --> G["reviewer"]
   F --> H["browser-qa<br/>if the issue touches UI / E2E"]
-  G --> I["Phase 2b — at most one fix round"]
+  G --> I["Phase 2b — ≤2 fix cycles<br/>+ focused post-fix verify"]
   H --> I
   I --> J["Phase 3 — create-pr<br/>≤ 30 files, green local CI"]
+  J --> K["/learn if rework occurred"]
 ```
 
-Only **read-only** agents run in parallel on the same checkout. Writers go one at a time. Subagents never commit, push, or open a PR: the orchestrator does that after the gates pass.
+Only **read-only** agents run in parallel on the same checkout. Writers go one at a time. Subagents never commit, push, or open a PR: the orchestrator does that after the gates pass. The Cursor `stop` hook (`ozzy-stop.sh`) opts in via `active-run.json` so an `/implement` run cannot exit while local CI or post-fix verification is still pending (max 3 continuations).
 
-Skills that also run on their own, outside this chain: `code-review`, `browser-verify-changes`, `end2end-tests`, `create-pr`. Logs: `audit` and `vps-read-only-logs` → `log-summarizer`.
+Skills that also run on their own, outside this chain: `code-review`, `browser-verify-changes`, `end2end-tests`, `create-pr`, `learn`. Logs: `audit` and `vps-read-only-logs` → `log-summarizer`.
 
 ## Install
 
@@ -92,14 +94,14 @@ cd ~/projects/ozzy
 make install-personal
 ```
 
-Symlinks each skill folder **and `_reference/`** into `~/.cursor/skills/`, and each agent into `~/.cursor/agents/`. User-level agents load in the editor; the CLI and Cloud Agents read only the repository's `.cursor/agents/` — use `make sync` in those cases.
+Symlinks each skill folder **and `_reference/`** into `~/.cursor/skills/`, and each agent into `~/.cursor/agents/`. Also installs/merges Ozzy hook scripts into `~/.cursor/hooks/` and upserts Ozzy entries in `~/.cursor/hooks.json`. User-level agents load in the editor; the CLI and Cloud Agents read only the repository's `.cursor/agents/` — use `make sync` / `make upgrade` in those cases.
 
 ### One repository
 
 ```bash
 make sync PROJECT=~/projects/my-project          # copy skills + agents
 make sync PROJECT=~/projects/my-project LINK=1   # symlinks instead of rsync
-make install-hooks PROJECT=~/projects/my-project # optional safety hook
+make install-hooks PROJECT=~/projects/my-project # safety + stop hooks (merged)
 ```
 
 `make sync` leaves existing project agents with other names untouched. Without `LINK=1`, skills are copied with `rsync -a --delete`.
@@ -110,18 +112,32 @@ Or point the project's `.cursor/skills` at the Ozzy tree (an existing skills dir
 ./scripts/link-project-skills.sh ~/projects/my-project
 ```
 
-### Safety hook
+### Upgrade an existing project (idempotent)
 
-`hooks/ozzy-guard.sh` is a Cursor hook ([docs](https://cursor.com/docs/hooks)) that guards the rules the skills already state in prose.
+When Ozzy gains new skills or hooks, apply the new version in one command:
 
 ```bash
-make install-hooks PROJECT=~/projects/my-project   # Cursor hook + git pre-push hook
+make upgrade PROJECT=~/projects/my-project          # rsync skills/agents + merge hooks
+make upgrade PROJECT=~/projects/my-project LINK=1   # symlink skills/agents + merge hooks
+```
+
+`upgrade` runs `sync` then `install-hooks`. Hook install **safely merges** Ozzy entries (`ozzy-guard`, `ozzy-stop`, …) into an existing `PROJECT/.cursor/hooks.json` without removing project-specific hooks. Re-run anytime; it is idempotent.
+
+For the personal (global) install, re-run `make install-personal` after pulling Ozzy — it refreshes skill/agent symlinks and merges hooks into `~/.cursor/hooks.json`.
+
+### Safety and stop hooks
+
+`hooks/ozzy-guard.sh` is a Cursor hook ([docs](https://cursor.com/docs/hooks)) that guards the rules the skills already state in prose. `hooks/ozzy-stop.sh` is a `stop` hook that, when an opt-in `<git-common-dir>/ozzy/active-run.json` exists (written only via `ozzy-run-state.sh`), returns a `followup_message` until required gates are marked complete — capped at **3** continuations (`loop_limit` + state counter). Without `active-run.json`, the stop hook is a no-op.
+
+```bash
+make install-hooks PROJECT=~/projects/my-project   # Cursor hooks + git pre-push hook
+make upgrade PROJECT=~/projects/my-project         # preferred: skills + hooks together
 make test-hooks                                    # run the hook tests in a temp repo
 ```
 
 **Push lock removed (G6 retired).** The guard used to deny `git push` and `gh pr create` unless `HEAD` had a marker written by `hooks/ozzy-verify.sh run`, which reran the unit and e2e suites after the local CI had already passed. Pushes are no longer gated on that marker: `create-pr` requires a green local CI run before it pushes. `hooks/pre-push` is kept as a no-op so projects that installed the old lock can replace it by rerunning `make install-hooks`. `hooks/ozzy-verify.sh` is kept only for the `fix` skill's own unit + e2e gate.
 
-**Safety rules.** The same guard **denies** shell writes to the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`) and non-read-only commands on the logs host; it **asks** before a force-push, `reset --hard`, `clean -f`, `--no-verify`, and database wipes with a production env marker (`RAILS_ENV=production`, `NODE_ENV=production`, `APP_ENV=production`, `ENVIRONMENT=production`) or `DISABLE_DATABASE_ENVIRONMENT_CHECK`. If the project already has `.cursor/hooks.json`, the Makefile tells you to merge `hooks/hooks.json.example` by hand.
+**Safety rules.** The same guard **denies** shell writes to the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`), raw writes under `.git/ozzy` or `.git/hooks` (use `ozzy-verify.sh` / `ozzy-run-state.sh` instead), and non-read-only commands on the logs host; it **asks** before a force-push, `reset --hard`, `clean -f`, `--no-verify`, and database wipes with a production env marker (`RAILS_ENV=production`, `NODE_ENV=production`, `APP_ENV=production`, `ENVIRONMENT=production`) or `DISABLE_DATABASE_ENVIRONMENT_CHECK`.
 
 ### Production logs (SSH)
 
@@ -149,13 +165,15 @@ On the remote host, only `docker ps` and `docker logs` are allowed (no `sudo`, `
 |--------|----------------|
 | `make help` | Lists the targets below |
 | `make check` | Validates frontmatter (`name` = folder/file, `description`) and relative links |
-| `make install-personal` | Runs `check` and symlinks into `~/.cursor/skills` and `~/.cursor/agents` |
+| `make install-personal` | Runs `check`, symlinks into `~/.cursor/skills` and `~/.cursor/agents`, installs/merges personal hooks |
 | `make sync PROJECT=path` | Runs `check` and installs skills + agents into `PROJECT/.cursor/` (copy) |
 | `make sync PROJECT=path LINK=1` | Same, with symlinks |
-| `make install-hooks PROJECT=path` | Copies `ozzy-guard.sh` and `ozzy-verify.sh`, creates `hooks.json` if missing, installs the git `pre-push` hook if none exists |
-| `make test-hooks` | Runs `scripts/test-hooks.sh`: guard decisions, verify script and the real pre-push hook in a temp repo |
+| `make upgrade PROJECT=path` | Idempotent: `sync` + `install-hooks` (skills, agents, guard/stop/run-state; merges `hooks.json`) |
+| `make upgrade PROJECT=path LINK=1` | Same, with symlinked skills/agents |
+| `make install-hooks PROJECT=path` | Copies `ozzy-guard.sh`, `ozzy-verify.sh`, `ozzy-stop.sh`, `ozzy-run-state.sh`; creates or **merges** `hooks.json`; installs the git `pre-push` hook if none exists |
+| `make test-hooks` | Runs `scripts/test-hooks.sh`: guard, verify, stop/run-state, hooks merge, and pre-push in a temp repo |
 
-`install-personal` and `sync` run `make check` first. Edit skills only in Ozzy and reinstall if needed.
+`install-personal`, `sync`, and `upgrade` run `make check` first. Edit skills only in Ozzy and re-run `upgrade` / `install-personal` on consumers.
 
 ## Requirements
 
@@ -173,10 +191,10 @@ One definition of "done" for every skill that writes code or opens a PR. Command
 
 | Gate | Rule |
 |------|------|
-| **G1 — Tests** | The profile's full suite exits **0**. No new `skip`, no weakened assertions. If the project sets a coverage threshold (AGENTS.md / config), the run must meet it. Each acceptance criterion has a test in the project's framework, written red first. |
+| **G1 — Tests** | The profile's full suite exits **0**. No new `skip`, no weakened assertions (**anti-cheat**). If the project sets a coverage threshold (AGENTS.md / config), the run must meet it. Each acceptance criterion has a test in the project's framework, written red first. |
 | **G2 — Lint** | Autocorrect only in write phases (e.g. `make fix_lint`). Review and audit use a check-only command (e.g. `make lint`, or the project's linter without its fix flag). |
 | **G3 — Size** | The PR changes **at most 30 files** versus its base (tests count). Over that: do not run CI, do not push; suggest a split (Cursor's `/split-to-prs` can help). |
-| **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. |
+| **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`, `make run_ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. On failure during `/implement`, repair autonomously (specific failing check → fix → full CI) up to **3** attempts. |
 | **G5 — Git** | No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`). |
 | **G6 — retired** | Formerly *Verified HEAD*: a marker from `ozzy-verify.sh run` before `git push` / `gh pr create`. Removed; the gate before a push is G4 (green local CI). |
 
@@ -198,6 +216,7 @@ ozzy/
         subagents.md
         model-routing.md
       implement/SKILL.md, pr.md
+      learn/SKILL.md
       fix/
       create-issue-gh/
       create-pr/
@@ -216,17 +235,24 @@ ozzy/
       scout.md
   hooks/ozzy-guard.sh             # Cursor hook: safety rules
   hooks/ozzy-verify.sh            # runs unit + e2e, writes the verified-HEAD marker
+  hooks/ozzy-stop.sh              # Cursor stop hook: incomplete active-run → followup
+  hooks/ozzy-run-state.sh         # safe writer for active-run.json under .git/ozzy/
   hooks/pre-push                  # git hook: no-op kept to replace the old push lock
   hooks/hooks.json.example
   hooks/verify.env.example
-  scripts/                        # sync, link, check, install-hooks, test-hooks
+  scripts/                        # sync, link, check, install-hooks, merge-hooks-json, test-hooks
+  .github/workflows/              # monthly best-practices proposal issue
   Makefile
   README.md
 ```
 
+## Monthly best-practices review
+
+A scheduled GitHub Action (`.github/workflows/monthly-best-practices.yml`) opens or updates an issue on the first day of each month proposing a review of Ozzy harness practices (skills, hooks, model routing, quality gates). Use it as a recurring prompt to tighten deterministic enforcement and prune stale lessons — not as an automatic code change.
+
 ## Maintenance and caveats
 
-- **Source of truth.** Edit only in Ozzy. Model renamed? Update `_reference/models.md` only.
+- **Source of truth.** Edit only in Ozzy. Model renamed? Update `_reference/models.md` only. Propagate with `make upgrade PROJECT=…` or `make install-personal`.
 - **Slash invocation.** With `disable-model-invocation`, typing `implement #42` without the slash does not trigger the skill — use `/implement #42`.
 - **Model identifiers.** The documented form uses brackets (`grok-4.6[effort=medium,fast=false]`). If an id is not recognized, Cursor may fall back to the parent model **with no error**. Confirm in the picker and in [Models & Pricing](https://cursor.com/docs/models-and-pricing).
 - **Plan and Fast.** On the Plus plan, Cursor models are fixed (Fast off, medium effort). On legacy Pro / Pro+ / Ultra, Fast is the default speed for Grok. On legacy request-based plans without Max Mode, Cursor docs say subagents may run Composer regardless of the configured `model`.
