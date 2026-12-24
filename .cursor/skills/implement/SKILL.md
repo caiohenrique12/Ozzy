@@ -74,25 +74,32 @@ implement #42
 ## Active run (stop-hook opt-in)
 
 After the working branch exists, start an opt-in run so the Cursor `stop` hook
-can block premature exit:
+can block premature exit. Resolve the helper (project install vs personal):
 
 ```bash
-.cursor/hooks/ozzy-run-state.sh start --skill implement --issue <N>
+RS=".cursor/hooks/ozzy-run-state.sh"
+[[ -x "$RS" ]] || RS="$HOME/.cursor/hooks/ozzy-run-state.sh"
+"$RS" start --skill implement --issue <N>
+# When Cursor exposes a stable conversation id for this chat, also pass:
+#   --conversation-id <id>
 ```
 
 Update gates as they pass (never write `.git/ozzy` from the shell — the guard
 blocks that; only this helper may write `active-run.json`):
 
 ```bash
-.cursor/hooks/ozzy-run-state.sh set next_step='…'
-.cursor/hooks/ozzy-run-state.sh mark local_ci
-.cursor/hooks/ozzy-run-state.sh mark post_fix_verify   # or post_fix_verify=skipped
-.cursor/hooks/ozzy-run-state.sh clear                   # after PR (or abort)
+"$RS" set next_step='…'
+"$RS" mark local_ci
+"$RS" mark post_fix_verify   # or post_fix_verify=skipped
 ```
 
-If `ozzy-run-state.sh` is missing, tell the user to run
-`make upgrade PROJECT=<path>` (or `make install-hooks`) from Ozzy and continue;
-do not invent a raw write into `.git/ozzy`.
+**Terminal exit:** On **every** end of `/implement` — success, failure after
+repair caps, Phase 2b exhausted, `no-pr` after Learn, or early stop — run
+`"$RS" clear` so the stop hook never hijacks the next chat.
+
+If neither helper path exists, tell the user to run `make upgrade PROJECT=<path>`
+(or `make install-hooks` / `make install-personal`) from Ozzy; do not write
+`.git/ozzy` by hand.
 
 Track whether **rework** happened this run (local CI/E2E failure fixed, or
 Phase 2b review fix). That flag feeds the conditional `/learn` step.
@@ -204,17 +211,19 @@ not see this chat — its prompt must contain:
 - Anti-cheat and the autonomous repair loop apply inside the subagent too
 
 **After Phase 1 (you):** check the Evidence block (exit codes, coverage, file
-count, AC → verification). Run `git diff --stat <base>...` yourself. Missing
-evidence, an AC without verification, failed traceability, or a red suite → resume the same
-subagent once with the gap; still red → **escalate once**: relaunch the
-`implementer` at the escalation target (one effort step above its pin,
-resolved in models.md) with a short summary of what failed and the failing output.
+count, AC → verification). Run `git diff --stat <base>...` yourself.
 
-Then run (or confirm) **local CI**. On failure, follow the **autonomous local
-CI / test repair** loop (up to 3 attempts). Still red → stop and report; clear
-or leave the active run with `next_step` set to the diagnosis. On green:
-`ozzy-run-state.sh mark local_ci` (you may re-mark later if Phase 2b dirties
-CI again). Map changes to slices (done / partial / N/A).
+- **Missing evidence, an AC without verification, or failed traceability** (but
+  not merely a red suite): resume the same subagent once with the gap; still
+  incomplete → **escalate once** to relaunch `implementer` at the escalation
+  target with what failed.
+- **Red suite / local CI failure:** go straight to the **autonomous local CI /
+  test repair** loop (≤ 3 attempts) — do not stack resume/escalate on top.
+
+Then run (or confirm) **local CI**. On failure, use that same repair loop. Still
+red after 3 attempts → stop with diagnosis, **`"$RS" clear`**, report. On green:
+`"$RS" mark local_ci` (re-mark after Phase 2b if CI was dirtied). Map slices
+(done / partial / N/A).
 
 ## Phase 2 — Verify (parallel, read-only)
 
@@ -257,9 +266,9 @@ Enter when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
      prior P0/P1 findings and regressions (not a full re-review of the whole PR).
 3. If local CI is red after the fix, run the autonomous CI repair loop (shares
    the same 3-attempt budget for this phase's CI failures).
-4. If still FIX_REQUIRED / FAIL after **2** cycles → stop and report clearly;
-   list leftovers under **Known follow-ups**. Do not open the PR unless the
-   user overrides.
+4. If still FIX_REQUIRED / FAIL after **2** cycles → **`"$RS" clear`**, stop and
+   report clearly; list leftovers under **Known follow-ups**. Do not open the
+   PR unless the user overrides.
 
 When Phase 2 needed no fixes: mark
 `ozzy-run-state.sh mark post_fix_verify=skipped`. When post-fix verification
@@ -267,16 +276,16 @@ passes: `mark post_fix_verify`.
 
 ## Phase 3 — Pull request (CI-gated)
 
-Skip when `no-pr`. Otherwise read and follow [pr.md](pr.md) in full. Summary
+Skip when `no-pr` — after Learn (if rework), **`"$RS" clear`** and return. Otherwise read and follow [pr.md](pr.md) in full. Summary
 of the hard gates (details in [quality-gates.md](../_reference/quality-gates.md)):
 never on the default branch · no secrets · **≤ 30 files** · local CI green
 before push · `Fixes #<N>` (or `Refs #<N>`) · comment the PR URL on the issue.
 
 If local CI fails here, use the autonomous repair loop (up to 3 attempts) —
-do not stop to ask. Still red → do not push; report.
+do not stop to ask. Still red → do not push; **`"$RS" clear`**, report.
 
-On success: ensure `local_ci` and `post_fix_verify` are marked, then
-`ozzy-run-state.sh clear`.
+On success: mark `local_ci` and `post_fix_verify` if needed, then **`"$RS" clear`**
+before or after Learn.
 
 Return: PR URL, base ← head, CI outcome, issue link, commit created (yes/no),
 reviewer verdict, browser-qa overall, and any Known follow-ups.

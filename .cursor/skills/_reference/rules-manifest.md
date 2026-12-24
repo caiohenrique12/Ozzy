@@ -34,7 +34,7 @@ violated convention. `testing` is always included when behavior changes.
 
 | File | Why |
 |------|-----|
-| `.cursor/rules/development-principles.mdc` | TDD, surgical changes, KISS/YAGNI, layer SRP |
+| `.cursor/rules/development-principles.mdc` | Spec-first / selective test-first, surgical changes, KISS/YAGNI, layer SRP |
 | the rules index in `.cursor/rules/` (if present) | Index — confirms no rule file was missed |
 | `.cursor/rules/anti-patterns.mdc` | God objects, service graveyard, hidden side effects |
 | `.cursor/rules/testing.mdc` | Test framework, fixtures, no live HTTP |

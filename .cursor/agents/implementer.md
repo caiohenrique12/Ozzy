@@ -36,11 +36,14 @@ automated E2E — do not add mock-heavy unit tests coupled to implementation det
 Prefer **integration/request specs and E2E** over isolated unit tests that mirror
 internal structure.
 
-Loop per implementation slice:
-1. Satisfy the slice's AC ids with minimal production change.
-2. Add or extend **behavior** verification (integration/request/system spec or E2E)
-   unless the slice is test-first (then step 1 is the failing regression test).
-3. Lint-fix touched files with the profile's command.
+Loop per implementation slice (use the slice's **test-first** vs **behavior-first**
+note from the Spec when present):
+
+- **Test-first slice:** (1) failing regression or spec that reproduces the bug /
+  critical behavior → (2) minimal production fix until green → (3) behavior
+  verification as needed → (4) lint-fix.
+- **Behavior-first slice:** (1) minimal production change for the slice's AC ids →
+  (2) integration/request/system spec or E2E proving the AC → (3) lint-fix.
 
 Finish:
 - Run the full suite from the profile. Fix every failure (even unintended). Meet

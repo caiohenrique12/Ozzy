@@ -4,7 +4,7 @@
 # script instead so the stop hook can opt into an implement/fix run.
 #
 # Usage:
-#   ozzy-run-state.sh start [--skill NAME] [--issue N] [GATE=STATUS ...]
+#   ozzy-run-state.sh start [--skill NAME] [--issue N] [--conversation-id ID] [GATE=STATUS ...]
 #   ozzy-run-state.sh set KEY=VAL [KEY=VAL ...]   # update gates / fields
 #   ozzy-run-state.sh mark GATE[=done] [...]      # mark gate(s) done (default)
 #   ozzy-run-state.sh status                     # print JSON or "none"
@@ -18,7 +18,14 @@ die() { echo "ozzy-run-state: $*" >&2; exit "${2:-1}"; }
 cmd="${1:-}"; [[ -n "$cmd" ]] || die "usage: ozzy-run-state.sh start|set|mark|status|clear" 2
 shift || true
 
-top="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repository" 3
+# User-level hooks run with cwd ~/.cursor/; project agents use CURSOR_PROJECT_DIR.
+top=""
+if [[ -n "${CURSOR_PROJECT_DIR:-}" ]] && git -C "$CURSOR_PROJECT_DIR" rev-parse --show-toplevel >/dev/null 2>&1; then
+  top="$(git -C "$CURSOR_PROJECT_DIR" rev-parse --show-toplevel)"
+elif git rev-parse --show-toplevel >/dev/null 2>&1; then
+  top="$(git rev-parse --show-toplevel)"
+fi
+[[ -n "$top" ]] || die "not inside a git repository (set CURSOR_PROJECT_DIR to the project root)" 3
 cd "$top" || exit 3
 common="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
 mdir="$common/ozzy"
@@ -39,6 +46,7 @@ case "$cmd" in
   start)
     skill="implement"
     issue=""
+    conversation_id=""
     pairs=()
     while [[ $# -gt 0 ]]; do
       case "$1" in
@@ -50,6 +58,10 @@ case "$cmd" in
           issue="${2:-}"; [[ -n "${2:-}" ]] || die "--issue needs a value" 2
           shift 2
           ;;
+        --conversation-id)
+          conversation_id="${2:-}"; [[ -n "${2:-}" ]] || die "--conversation-id needs a value" 2
+          shift 2
+          ;;
         *=*)
           pairs+=("$1"); shift
           ;;
@@ -59,10 +71,10 @@ case "$cmd" in
       esac
     done
     command -v python3 >/dev/null 2>&1 || die "python3 required" 1
-    python3 - "$state" "$skill" "$issue" "${pairs[@]}" <<'PY'
+    python3 - "$state" "$skill" "$issue" "$conversation_id" "${pairs[@]}" <<'PY'
 import json, datetime, sys
-path, skill, issue = sys.argv[1], sys.argv[2], sys.argv[3]
-pairs = sys.argv[4:]
+path, skill, issue, conversation_id = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+pairs = sys.argv[5:]
 gates = {"local_ci": "pending", "post_fix_verify": "pending"}
 for p in pairs:
     if "=" not in p:
@@ -74,6 +86,7 @@ for p in pairs:
 obj = {
     "skill": skill or "implement",
     "issue": int(issue) if issue and str(issue).isdigit() else (issue or None),
+    "conversation_id": conversation_id or None,
     "started_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
     "gates": gates,
     "stop_continuations": 0,
@@ -108,7 +121,7 @@ for a in args:
             obj["stop_continuations"] = int(v)
         except ValueError:
             obj["stop_continuations"] = v
-    elif k in ("skill", "issue", "phase", "next_step"):
+    elif k in ("skill", "issue", "phase", "next_step", "conversation_id"):
         obj[k] = int(v) if k == "issue" and str(v).isdigit() else v
     else:
         gate = k[5:] if k.startswith("gate.") else k

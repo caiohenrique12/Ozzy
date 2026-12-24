@@ -27,8 +27,10 @@ when nothing non-obvious was learned.
 ## Hard rules (2026)
 
 1. **Deterministic first.** If the mistake can be caught by a test, lint rule,
-   schema check, or hook, add or tighten that — do **not** write a bullet that
-   restates what the check already enforces.
+   schema check, or hook, prefer that — do **not** write a bullet that restates
+   what the check already enforces. **After Phase 3 / PR push:** do not commit
+   new tests or lint on the shipped branch; record the lesson in prose or list
+   a **Known follow-up** issue/PR for the enforcement change.
 2. **Non-obvious only.** Record repo gotchas or repeated mistakes. Never write
    issue summaries, PR narratives, secrets, tokens, credentials, or personal data.
 3. **No duplicates of shared principles.** Do not restate rules already in
@@ -48,7 +50,7 @@ when nothing non-obvious was learned.
 
 ```markdown
 ---
-description: Ozzy-captured repo lessons (non-obvious gotchas); not a substitute for tests
+description: Ozzy-captured repo lessons (non-obvious gotchas); loaded via rules-manifest when present — not alwaysApply
 globs:
 alwaysApply: false
 ---
@@ -67,8 +69,9 @@ alwaysApply: false
 
 1. State the lesson in one sentence: what failed, why it was non-obvious, what
    to do instead.
-2. Prefer a deterministic check. If you can add a failing test or lint in scope
-   of the current branch, do that and **skip** the prose bullet.
+2. Prefer a deterministic check **only while the branch is not yet pushed** (Phases
+   1–2b). If you can add a failing test or lint before push, do that and **skip**
+   the prose bullet. After push, propose enforcement as follow-up instead.
 3. Otherwise append **one** bullet to the chosen file. No essays, no code dumps.
 4. If `.cursor/skills/_reference/rules-manifest.md` is present in this repo's
    Ozzy install, ensure `ozzy-lessons.mdc` is discoverable (it is listed under

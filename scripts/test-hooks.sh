@@ -194,6 +194,53 @@ expect "run-state clear removes active-run" 0 "$?"
 [[ ! -f "$(git rev-parse --git-common-dir)/ozzy/active-run.json" ]]
 expect "active-run.json gone after clear" 0 "$?"
 
+# stop honors aborted status (user pressed stop)
+"$R" start --skill implement >/dev/null
+out="$(printf '%s\n' '{"status":"aborted","loop_count":0}' | "$S")"
+printf '%s' "$out" | no_followup
+expect "stop no-op on status aborted" 0 "$?"
+"$R" clear >/dev/null
+
+# stale active-run TTL removes file and no-ops
+"$R" start --skill implement >/dev/null
+state_file="$(git rev-parse --git-common-dir)/ozzy/active-run.json"
+python3 - "$state_file" <<'PY'
+import json, datetime, sys
+p = sys.argv[1]
+with open(p) as f:
+    d = json.load(f)
+d["started_at"] = "2020-01-01T00:00:00Z"
+with open(p, "w") as f:
+    json.dump(d, f, indent=2)
+    f.write("\n")
+PY
+out="$(stop_out)"
+printf '%s' "$out" | no_followup
+[[ ! -f "$state_file" ]]
+expect "stale active-run TTL clears file and no-ops" 0 "$?"
+
+# personal-hook cwd: resolve repo via CURSOR_PROJECT_DIR / workspace_roots
+"$R" start --skill implement >/dev/null
+out="$(cd /tmp && env CURSOR_PROJECT_DIR="$T/repo" printf '%s\n' "{\"status\":\"completed\",\"loop_count\":0,\"workspace_roots\":[\"$T/repo\"]}" | "$T/repo/$S")"
+printf '%s' "$out" | has_followup
+expect "stop resolves repo from CURSOR_PROJECT_DIR outside project cwd" 0 "$?"
+"$R" clear >/dev/null
+
+export CURSOR_PROJECT_DIR="$T/repo"
+"$R" start --skill implement >/dev/null
+out="$(cd /tmp && env CURSOR_PROJECT_DIR="$T/repo" "$T/repo/$R" status)"
+printf '%s' "$out" | grep -q implement
+expect "run-state status works via CURSOR_PROJECT_DIR" 0 "$?"
+"$R" clear >/dev/null
+unset CURSOR_PROJECT_DIR
+
+# conversation binding: different conversation_id is no-op
+"$R" start --skill implement --conversation-id conv-a >/dev/null
+out="$(printf '%s\n' '{"status":"completed","loop_count":0,"conversation_id":"conv-b","workspace_roots":[]}' | "$S")"
+printf '%s' "$out" | no_followup
+expect "stop no-op when conversation_id mismatches" 0 "$?"
+"$R" clear >/dev/null
+
 # Idempotent upgrade path (sync not required here; install-hooks twice is enough)
 bash "$OZZY_ROOT/scripts/install-hooks.sh" "$T/repo" >/dev/null
 bash "$OZZY_ROOT/scripts/install-hooks.sh" "$T/repo" >/dev/null
