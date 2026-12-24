@@ -241,14 +241,9 @@ ozzy/
   hooks/hooks.json.example
   hooks/verify.env.example
   scripts/                        # sync, link, check, install-hooks, merge-hooks-json, test-hooks
-  .github/workflows/              # monthly best-practices proposal issue
   Makefile
   README.md
 ```
-
-## Monthly best-practices review
-
-A scheduled GitHub Action (`.github/workflows/monthly-best-practices.yml`) opens or updates an issue on the first day of each month proposing a review of Ozzy harness practices (skills, hooks, model routing, quality gates). Use it as a recurring prompt to tighten deterministic enforcement and prune stale lessons — not as an automatic code change.
 
 ## Maintenance and caveats
 
