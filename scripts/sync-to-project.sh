@@ -62,10 +62,16 @@ if [[ "$LINK" -eq 1 ]]; then
     ln -sfn "$d" "${DEST}/${name}"
     echo "linked ${name}"
   done
-else
+elif command -v rsync >/dev/null 2>&1; then
   rsync -a --delete "$SRC/" "$DEST/"
   echo "rsynced skills -> ${DEST}"
+else
+  # Fallback when rsync is unavailable (still idempotent: wipe dest skills first).
+  find "$DEST" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+  cp -a "$SRC"/. "$DEST"/
+  echo "copied skills (cp -a) -> ${DEST}"
 fi
+
 
 if [[ -d "$AGENTS_SRC" ]]; then
   AGENTS_DEST="${PROJECT}/.cursor/agents"

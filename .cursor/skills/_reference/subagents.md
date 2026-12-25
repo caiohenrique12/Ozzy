@@ -65,7 +65,7 @@ Assumptions … Out of scope), nothing else.
 - Slices: <slice> — done | partial | N/A (one line each)
 - Plan deviations: <none | what and why>
 - Files: <list>
-## Evidence   (see quality-gates.md, including criterion → test)
+## Evidence   (see quality-gates.md: AC → verification, G7 security, G8 risk tier, G9/G10)
 ```
 
 **reviewer** →

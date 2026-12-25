@@ -32,7 +32,7 @@ manifest, and the test directories (e.g. `test/`, `tests/`, `spec/`, `__tests__/
 
 Coverage: look for a coverage tool and threshold in the project's test config and respect it if set.
 
-External/HTTP tests: stub the network — never hit production services in CI or TDD loops.
+External/HTTP tests: stub the network — never hit production services in CI or tight test loops.
 
 ## 3. Local CI before PR
 
@@ -77,7 +77,29 @@ the `Makefile`, inside the container when the project uses one.
 - Base branch: `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`
   (fallback `main`, then `master`). Never assume `main`.
 
-## 8. Output block
+## 8. Security & optional gates (AGENTS.md)
+
+| Profile line | Source | Gate |
+|--------------|--------|------|
+| Security scan / SCA | `security_scan` in AGENTS.md, or stack defaults (§8a) | **G7** |
+| Secrets scan | `secrets_scan` or `gitleaks` on PATH | **G7** |
+| Diff coverage | `diff_coverage` command | **G1** |
+| LLM eval | `eval` command | **G9** (opt-in) |
+| Mutation | `mutation` + `mutation_threshold` | **G10** (opt-in) |
+
+If a line is absent, write `none` / `skipped — not configured`. See
+[workspace-bootstrap](../workspace-bootstrap/SKILL.md) for AGENTS.md examples.
+
+### 8a. Free local scanners (when not in AGENTS.md)
+
+Use only if installed — never add gems/packages from Ozzy itself:
+
+- **Ruby:** `brakeman`, `bundler-audit`
+- **Python:** `pip-audit`, `ruff check`
+- **JS/TS:** `npm audit` / `yarn npm audit` / `pnpm audit`
+- **Any:** `gitleaks`, optional `semgrep --config auto`
+
+## 9. Output block
 
 Before implementation, review, or browser QA, print (and pass it verbatim to
 every subagent — they do not see this chat):
@@ -88,9 +110,13 @@ every subagent — they do not see this chat):
 - Base branch: <name>
 - CI: <command>
 - Tests: <framework> / <full-suite command> / <single-file command>
-- Coverage gate: <threshold or none>
+- Coverage gate: <global threshold or none>
+- Diff coverage: <command or none>
 - Lint: <fix command> / <check-only command>
-- Security scan: <check-only command or none>
+- Security/SCA: <command or none>
+- Secrets scan: <command or none>
+- Eval: <command or none>
+- Mutation: <command + threshold or none>
 - Dev URL(s): …
 - CLI: <host | container> — <how to run commands, if inside a container>
 - E2E: <project E2E tool> | browser-only | none
