@@ -22,9 +22,9 @@ findings (re-review).
    full when a hunk is not enough.
 2. Load the rules in `## Rules loaded` (or build them from
    `.cursor/skills/_reference/rules-manifest.md` using the changed paths).
-3. Static checks (lint, security scan, type check), **check-only**, using the
-   commands in the Workspace profile (from `AGENTS.md` / `Makefile`). If a
-   check cannot run, note it and continue code-only.
+3. Static checks (lint, **G7** security/SCA/secrets when in profile), **check-only**.
+   Flag error swallowing, tautological tests, and uncovered changed lines (G1).
+   If a check cannot run, note it and continue code-only.
 4. Evaluate in priority order: development principles (spec traceability, surgical
    scope) → layer boundaries (side effects in services, not persistence hooks) →
    anti-patterns → layer conventions → security/performance (N+1, indexes,
@@ -38,15 +38,19 @@ findings (re-review).
    - Flag brittle mock-heavy unit tests that duplicate implementation detail without
      asserting observable behavior.
    - Missing or weakened AC coverage is **P1**.
-6. Re-review mode: label each previous finding **Fixed / Still open**, then list
+6. **PR Risk Tier (G8):** classify **Low** vs **High** (see quality-gates.md).
+   Undocumented new dependencies → **High** + **P1**. High Risk requires human
+   review banner in the PR body (create-pr).
+7. Re-review mode: label each previous finding **Fixed / Still open**, then list
    **New issues**.
 
 For each finding: **What → Where (file:line) → Rule violated → Why → How**.
 Cite the rule name. Do not report style nits as P0/P1.
 
 Return the `## Review` block from `.cursor/skills/_reference/subagents.md`
-ending with `Verdict: APPROVE | FIX_REQUIRED` (FIX_REQUIRED only for P0/P1) and
-`Confidence: high | medium | low`. Say `low` when you could not verify a P0/P1
+ending with `Verdict: APPROVE | FIX_REQUIRED`, `PR Risk Tier: Low | High`, and
+`Confidence: high | medium | low`. Cross-model-family review is required for
+Low Risk fast-merge candidacy (orchestrator uses a different reviewer family). Say `low` when you could not verify a P0/P1
 area (a check could not run, the diff touches auth, payments, secrets, data
 deletion or concurrency and you are not sure it is sound). `low` makes the
 orchestrator rerun the review once at the escalation target (one effort step

@@ -1,25 +1,26 @@
 # Quality gates (shared)
 
 One definition of "done" for every ozzy skill that writes code or opens a PR.
-Commands come from the **Workspace profile** (`workspace.md`).
+Commands come from the **Workspace profile** ([workspace.md](workspace.md)).
 
 ## G1 — Tests green
 
 - Full suite command from the profile (e.g. `make tests`) exits **0**.
 - Every test passed; no new `skip`, no weakened assertions.
-- Coverage: if the project sets a coverage threshold (see AGENTS.md / project
-  config), the run meets it. Never lower the threshold or add coverage skips
-  to hide new code.
-- **Spec-First (issue = Spec):** when the issue has **Acceptance criteria**
-  (`AC-1` … `AC-N`), each **When / Then** must have **implementation** and
-  **behavior verification** (integration/request/system spec, or E2E) in the
-  project's test framework (AGENTS.md / config). No AC left uncovered.
-- **Selective test-first:** regression tests **must** fail before the fix for
-  bug-fix slices and critical business logic (pricing/calculations, auth/permissions,
-  state machines, webhooks/idempotency). Other slices are behavior-first — no
-  blanket red-green-refactor requirement.
-- Prefer integration/request specs and E2E over mock-heavy unit tests tied to
-  implementation detail.
+- **Global coverage:** if the project sets a threshold (AGENTS.md / config), the
+  run meets it. Never lower thresholds or add coverage skips for new code.
+- **Diff coverage:** new/changed lines in `<base>...HEAD` must be covered (use the
+  profile's `diff_coverage` command when configured; otherwise assert from the
+  coverage report that touched production lines are not uncovered).
+- **Assertion strength:** forbid tautological tests that recompute the expected
+  value with the same formula/implementation under test; assertions must check
+  observable behavior or independent expectations.
+- **No error swallowing:** empty or overly broad `rescue` / `except` / `catch`
+  without logging or re-raise is **P1** on review. Prefer narrow handling.
+- **Spec-First:** each `AC-*` has implementation + behavior verification
+  (integration/request/system spec or E2E). **Selective test-first** for bug
+  fixes and critical business logic only.
+- Prefer integration/request specs and E2E over mock-heavy unit tests.
 
 ## Anti-cheat (hard)
 
@@ -48,26 +49,36 @@ When local tests, lint, or the profile CI command fail during `implement`
 5. At most **3 attempts**. Still red → stop with a diagnosis; do not ask the
    user between attempts.
 
-## G2 — Lint
+## G2 — Lint & complexity (anti-erosion)
 
 - Autocorrect only in **write** phases: profile lint-fix command (e.g.
   `make fix_lint`).
-- **Read-only** phases (review, audit) use a **check-only** command
-  (e.g. `make lint`, or the project's linter without its fix flag). Never autocorrect while
-  reviewing.
+- **Read-only** phases use **check-only** lint (never autocorrect while
+  reviewing).
+- Run the project's complexity / duplication rules (`rubocop`, `ruff`, etc.) as
+  documented in the profile — no gradual erosion via disabled cops or broad
+  `rubocop:disable` / `noqa` without justification.
 
 ## G3 — Review size
 
-- A PR changes **at most 30 files** versus its base (tests count).
-- Count with `git diff --name-only <base>...HEAD | wc -l` after committing.
-- Over 30 → do not run CI, do not push; propose a split (Cursor's built-in
-  `/split-to-prs` can help).
+- **Files:** at most **30** changed paths versus base (tests count).
+- **Lines:** at most **700** changed lines in the diff (`git diff <base>...HEAD
+  --numstat`, sum additions+deletions). **Exclude** from the count: lockfiles
+  (`Gemfile.lock`, `package-lock.json`, `yarn.lock`, `poetry.lock`, …),
+  generated artifacts, and snapshot files — use judgment; when unsure, include.
+- Exceeding **either** limit → do not run CI or push; propose a split
+  (`/split-to-prs`).
+
+```bash
+git diff --name-only <base>...HEAD | wc -l
+git diff <base>...HEAD --numstat | awk '!/lock|snapshot|schema\.rb/ {s+=$1+$2} END {print s+0}'
+```
 
 ## G4 — Local CI
 
-- The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`…) exits 0 on the
-  current `HEAD` before any push or `gh pr create`. Save the output to a temp
-  file and read only the exit code, the tail and the failing sections.
+- The profile's CI command exits **0** on current `HEAD` before push or
+  `gh pr create`. Save output to a temp file; read exit code, tail, failing
+  sections only.
 
 ## G5 — Git safety
 
@@ -76,15 +87,70 @@ When local tests, lint, or the profile CI command fail during `implement`
   for that exact action.
 - Never commit secrets (`.env*`, `config/master.key`, `*.pem`, credentials,
   tokens). Stop and warn instead.
-- Never hand-edit the generated schema file, e.g. `db/schema.rb` or `db/structure.sql` (see `schema-via-migrations`).
+- Never hand-edit the generated schema file (see `schema-via-migrations`).
 
 ## G6 — retired (formerly Verified HEAD / push lock)
 
-- Removed. `create-pr` no longer runs `ozzy-verify.sh` after the local CI, and
-  neither the Cursor hook nor the git `pre-push` hook blocks `git push` or
-  `gh pr create` for a missing verification marker.
-- The gate before a push or `gh pr create` is G4: the local CI command green on
-  the current `HEAD`. Do not rerun the unit or e2e suites just to write a marker.
+- Gate before push is **G4** (green local CI).
+
+## G7 — Security, SCA & secrets (blocking when configured; zero-cost)
+
+Before push/PR, run **whatever free local scanners the profile lists** (seconds,
+no paid services). If none are configured, run **available** tools from the
+stack when present on PATH — do not install heavy deps from Ozzy itself.
+
+| Stack | Examples (use only if installed or in profile) |
+|-------|-----------------------------------------------|
+| Rails/Ruby | `brakeman`, `bundler-audit` |
+| Python | `pip-audit`, `ruff check` (security rules) |
+| JS/TS | `npm audit`, `yarn npm audit`, `pnpm audit` |
+| Cross-stack | `gitleaks detect --source .` (or profile `secrets_scan`); optional `semgrep --config auto` |
+
+- **Secrets on the diff:** at minimum, scan changed hunks for high-entropy tokens,
+  private keys, and `.env` patterns when `gitleaks` is unavailable.
+- Any finding at **high/critical** severity (or equivalent) → **block** push until
+  fixed or explicitly accepted by the user in chat (not by weakening the scanner).
+
+### New dependencies (guard)
+
+Any **new** dependency added in `Gemfile`, `pyproject.toml`, `requirements*.txt`,
+`package.json`, `go.mod`, etc. must either:
+
+- Be named in the issue/Spec/plan, **or**
+- Be justified in the PR description (why stdlib / existing deps were not enough).
+
+Undocumented new deps → **High Risk** tier and block fast-merge.
+
+## G8 — PR risk tier (process)
+
+Classify every PR in the description and Evidence (reviewer confirms):
+
+| Tier | Examples | Merge expectation |
+|------|----------|-------------------|
+| **Low Risk** | Copy/docs, isolated UI/CSS, small refactors not touching data/auth/money/integrations | All gates green + cross-model-family `reviewer` **APPROVE** → fast-merge *candidate* (human policy may still apply) |
+| **High Risk** | DB migrations, auth/permissions, pricing/payments/billing, webhooks, secrets/infra/CI, **new dependencies**, critical business rules | **Mandatory human review** — banner at top of PR body |
+
+Reviewer: if the diff touches High Risk signals, set tier **High** even when the
+author omitted it. Flag undocumented deps as **P1**.
+
+## G9 — Eval (opt-in)
+
+When the profile defines an **`eval`** command (AI/LLM repos) and the diff changes
+prompts, tools, or agent orchestration: run it with **zero tolerance** on critical
+invariants (hallucinated prices/items, policy violations). If not configured:
+`skipped — not configured`.
+
+## G10 — Mutation (opt-in, diff-scoped)
+
+When the profile defines **`mutation`** (command + surviving-mutant threshold):
+
+- Scope **only** critical business-logic files **in the PR diff** (services,
+  domain, pricing, idempotency helpers — never whole-repo, views, controllers,
+  migrations).
+- Suggested OSS tools: **mutineer** (Ruby/Rails, MIT; RSpec/Minitest; note
+  `mutant` is paid for private repos) · **mutmut** (Python).
+- Fails if surviving mutants exceed the configured threshold. If not configured:
+  `skipped — not configured`.
 
 ## Evidence block (every write/verify subagent returns this)
 
@@ -93,15 +159,20 @@ Do not accept "tests pass" without evidence. Subagents end with:
 ```text
 ## Evidence
 - Branch: <name> @ <short sha or "uncommitted">
-- Files changed: <n> (git diff --stat <base>... | tail -1)
+- Files changed: <n> / lines ~<m> (git diff --stat <base>... | tail -1)
 - Tests: <command> → exit <code>, <passed>/<total>, coverage <x%>
+- Diff coverage: <command/result or "profile default — see report">
 - Lint: <command> → exit <code>
+- Security/SCA/secrets: <commands run> → exit <codes>; findings <none | summary>
+- New dependencies: <none | list + plan/PR justification>
+- PR Risk Tier: Low | High — <one-line reason>
+- Eval: pass | fail | skipped — not configured
+- Mutation: pass | fail (N survivors) | skipped — not configured
 - AC → verification:
-  - AC-1: <integration/request/system spec or E2E path> (test-first | behavior-first)
+  - AC-1: <path> (test-first | behavior-first)
   - AC-2: …
 - Out of scope respected: <yes | list leakage>
 - Not verified / blockers: <list or "none">
 ```
 
-The orchestrator re-runs **one** cheap check itself (e.g. `git diff --stat`, or
-the slice test) before moving to the next phase.
+The orchestrator re-runs **one** cheap check itself before the next phase.

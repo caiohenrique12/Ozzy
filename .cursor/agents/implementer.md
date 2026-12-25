@@ -47,8 +47,12 @@ note from the Spec when present):
 
 Finish:
 - Run the full suite from the profile. Fix every failure (even unintended). Meet
-  coverage thresholds. **Anti-cheat:** never lower thresholds, add skips, weaken
-  assertions, or edit existing tests to force green.
+  global and **diff** coverage expectations from the profile. **Anti-cheat:** never
+  lower thresholds, add skips, weaken assertions, tautological tests, or broad
+  error swallowing; never edit existing tests to force green.
+- Run **G7** scanners from the profile (security/SCA/secrets) when configured or
+  when free tools exist on PATH (see workspace.md §8a); block on high/critical findings.
+- Note **new dependencies** in Evidence (`none` or justified vs the Spec).
 - **Spec → Code → Test traceability:** before returning, confirm every `AC-*`
   has implementation **and** verification named in Evidence; confirm nothing from
   **Out of scope** appears in the diff.

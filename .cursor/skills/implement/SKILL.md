@@ -206,7 +206,8 @@ not see this chat — its prompt must contain:
 - Project conventions from the project's rules and `AGENTS.md` (base classes,
   folder layout, naming); persistence hooks / callbacks only normalize, side
   effects live in services/jobs; migrations via `schema-via-migrations`
-- Done = gates **G1** and **G2** of [quality-gates.md](../_reference/quality-gates.md),
+- Done = gates **G1**, **G2**, **G7** (when configured), and opt-in **G9/G10** as
+  applicable per [quality-gates.md](../_reference/quality-gates.md);
   returned as `## Implementation report` + `## Evidence` with an
   **AC → verification** map (every AC listed; note test-first regressions)
 - Anti-cheat and the autonomous repair loop apply inside the subagent too
@@ -279,7 +280,7 @@ passes: `mark post_fix_verify`.
 
 Skip when `no-pr` — after Learn (if rework), **`"$RS" clear`** and return. Otherwise read and follow [pr.md](pr.md) in full. Summary
 of the hard gates (details in [quality-gates.md](../_reference/quality-gates.md)):
-never on the default branch · no secrets · **≤ 30 files** · local CI green
+never on the default branch · no secrets · **G3** size · **G7** green · **G8** tier in PR body · local CI green
 before push · `Fixes #<N>` (or `Refs #<N>`) · comment the PR URL on the issue.
 
 If local CI fails here, use the autonomous repair loop (up to 3 attempts) —
@@ -302,7 +303,7 @@ first try, **skip** `/learn` (zero extra tokens).
 
 - [ ] Phase 0: issue fetched · plan sections present (including Acceptance criteria and Assumptions) · no blocking question or unconfirmed assumption that changes a slice · rules read in full
 - [ ] Branch: non-default branch before any edit; active-run started; no commit/push yet
-- [ ] Phase 1: Evidence checked (suite green, coverage, lint, ≤ 30 files, AC → verification traceability, no out-of-scope leakage); CI repair ≤ 3 attempts if needed
+- [ ] Phase 1: Evidence (G1 diff coverage, G2, G7 security, new-deps, risk tier, opt-in eval/mutation, ≤30 files / ≤700 lines, AC traceability); CI repair ≤ 3 attempts if needed
 - [ ] Phase 2: reviewer ∥ browser-qa launched together (or skip reason stated)
 - [ ] Phase 2b: ≤ 2 fix cycles; each edit followed by focused post-fix verification
 - [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue; active-run cleared

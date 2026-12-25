@@ -165,8 +165,9 @@ Phase 1 findings (P0, then P1, from all three sources; P2/P3 only if the user
 asked). Each finding keeps its source tag. Also pass the Workspace
 profile and `## Rules loaded`. Surgical fixes; **selective test-first** only for
 bugs and critical business logic; otherwise behavior-first verification, no
-commit. It returns `## Evidence` ([quality-gates.md](../_reference/quality-gates.md)
-G1 + G2). Check it, then summarize `git diff --stat`.
+commit. It returns `## Evidence` (G1 + G2 + G7 fields per
+[quality-gates.md](../_reference/quality-gates.md)). Check it, then summarize
+`git diff --stat` and line count.
 
 ## Phase 3 — Re-review (parallel, read-only)
 
@@ -204,7 +205,8 @@ the user asks — list anything still open.
 
 ## Review checklist (for the reviewer prompt)
 
-- [ ] **Spec-to-diff:** each `AC-*` satisfied and covered by behavior tests; no out-of-scope leakage; no mock-heavy unit-test bloat
+- [ ] **Spec-to-diff:** each `AC-*` satisfied; no out-of-scope leakage; G1 diff coverage; no tautology / error swallowing
+- [ ] **G8 risk tier** set; undocumented new deps → High + P1
 - [ ] Surgical scope, KISS/YAGNI, no premature abstraction
 - [ ] Layer SRP; persistence hooks / callbacks normalization-only; side effects in services/jobs
 - [ ] Anti-patterns avoided; matching `.cursor/rules/` applied per path
