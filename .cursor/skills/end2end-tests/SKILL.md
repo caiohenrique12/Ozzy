@@ -5,8 +5,8 @@ description: >-
   and summarize the result. Discovers branch diff scope, resets to a clean
   starting state, walks full user journeys via Cursor IDE browser MCP by
   clicking through the UI (not pasting deep links), and reports pass/fail with
-  evidence. Triggers (PT/EN): end2end, E2E do zero, jornada completa, full
-  browser QA from scratch after UI/auth/onboarding changes. WHEN NOT:
+  evidence. Triggers: end2end, full browser QA from scratch, complete user
+  journeys after UI/auth/onboarding changes. WHEN NOT:
   exploratory questions or brainstorming; for quick post-edit smoke use
   browser-verify-changes instead.
 metadata:

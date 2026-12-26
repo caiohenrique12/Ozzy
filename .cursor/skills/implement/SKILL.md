@@ -4,9 +4,8 @@ description: >-
   Ships a GitHub issue end to end: Spec gate → rules → branch → spec-driven
   (AC-guided) implementer with selective test-first → parallel review + UI
   verification → fix cycles with CI repair → CI-gated PR. Project-agnostic.
-  Triggers (PT/EN): implementa #N, faz a issue, ship issue, implement #N, work
-  issue into a PR. WHEN NOT: exploratory questions or brainstorming without a
-  concrete issue to ship.
+  Triggers: implement #N, ship issue N, work an issue into a PR. WHEN NOT:
+  exploratory questions or brainstorming without a concrete issue to ship.
 metadata:
   argument-hint: "<issue> [implement-with=<alias>] [review-with=<alias>] [e2e-with=<alias>] [no-pr] [no-review]"
 ---

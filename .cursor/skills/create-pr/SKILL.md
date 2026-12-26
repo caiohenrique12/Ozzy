@@ -2,8 +2,8 @@
 name: create-pr
 description: >-
   Commits uncommitted work, runs make run_ci (or the repo's CI target from the
-  workspace profile), then pushes and opens a GitHub PR with gh. Triggers
-  (PT/EN): abre PR, sobe isso, create PR, open PR, push and ship the branch.
+  workspace profile), then pushes and opens a GitHub PR with gh. Triggers:
+  open PR, create PR, push and ship the branch.
   WHEN NOT: exploratory questions or brainstorming — do not push or open a PR
   unless the user asked for that outcome.
 ---
