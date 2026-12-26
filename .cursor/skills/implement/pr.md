@@ -9,8 +9,9 @@ adds the gates below on top. Gate definitions:
 PR Progress:
 - [ ] 1. Gather git/PR context (create-pr Step 1)
 - [ ] 2. Commit uncommitted shippable work — never secrets (create-pr Step 2)
-- [ ] 3. Review size ≤ 30 files (G3) — over 30: stop, propose a split
-- [ ] 4. Local CI: `make run_ci` when the Makefile defines it (create-pr Step 3, G4) — exit code and log tail only; red: auto-fix loop via implementer until green or a stop condition
+- [ ] 3. Review size ≤ 30 files and ≤ 700 lines (G3) — over either: stop, split
+- [ ] 3b. Security/SCA/secrets (G7) + new-dependency justification
+- [ ] 4. Local CI: `make run_ci` when defined (G4); opt-in eval/mutation (G9–G10); if red, [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) via implementer until green or a stop condition (≤ 3 repair attempts in harness-loop)
 - [ ] 5. Push only when local CI is green (create-pr Step 4)
 - [ ] 6. gh pr create with Summary, Test plan, Fixes #N (create-pr Step 5)
 - [ ] 7. Comment the PR URL on the issue
@@ -21,14 +22,12 @@ PR Progress:
 
 - If `HEAD` is the default branch, stop: create the working branch first
   (see SKILL.md "Branch"). Never commit on `main`/`master`.
-- Any CI failure — test job, coverage, lint, security scan, type check or
-  dependency audit — is fixed (delegate to `implementer`) and CI re-run,
-  following the
-  [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
-  until CI is green. Stop and report only on a loop stop condition (same error
-  3 consecutive times with no progress, 5 fix rounds in total, over 30 files or
-  secrets in the diff, external blocker or product decision). Never weaken a
-  test, threshold, linter or scan to get green.
+- Test, lint, coverage, or diff-coverage failures: fix via `implementer` and
+  re-run CI using the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
+  (harness-loop caps at ≤ 3 repair attempts in Phases 1–3). **G7**
+  security/SCA/secrets failures: stop unless the user accepts risk in chat.
+  PR body must include **PR Risk Tier** (G8) per create-pr. Never weaken a
+  test, threshold, linter, or scan to get green.
 - PR body adds, after **Test plan**:
 
   ```markdown

@@ -1,9 +1,9 @@
 ---
 name: implement
 description: >-
-  Ships a GitHub issue end to end: issue-plan gate → rules → branch → TDD via
-  the implementer subagent → parallel review + UI verification →
-  fix rounds until green → CI-gated PR. Project-agnostic (reads AGENTS.md, Makefile).
+  Ships a GitHub issue end to end: Spec gate → rules → branch → spec-driven
+  (AC-guided) implementer with selective test-first → parallel review + UI
+  verification → fix cycles with CI repair → CI-gated PR. Project-agnostic.
   Use when the user says implement #N, ship issue N, or work an issue into a PR.
 disable-model-invocation: true
 metadata:
@@ -24,8 +24,9 @@ Shared references (read when the phase needs them):
 [models.md](../_reference/models.md) ·
 [subagents.md](../_reference/subagents.md)
 
-The implementation plan already lives in the issue body (written by
-`create-issue-gh`). **Do not plan.** Pass the issue body through as the plan.
+The **Spec** already lives in the issue body (written by `create-issue-gh`).
+**Do not plan** and do not add spec files — the issue is the Spec (lightweight
+Spec-First SDD). Pass the body through unchanged.
 
 ## Pipeline (fixed order)
 
@@ -33,10 +34,11 @@ The implementation plan already lives in the issue body (written by
 |-------|-----|--------|-----------|
 | 0. Issue + rules gate | you | Issue summary, Rules loaded | plan sections missing, blocking open question |
 | Branch | you | working branch | name taken by other work |
-| 1. Implement | `implementer` | Implementation report + Evidence | > 30 files, or an auto-fix loop stop condition |
+| 1. Implement | `implementer` | Implementation report + Evidence | > 30 files; CI/tests still red after 3 repair attempts |
 | 2. Verify (parallel, read-only) | `reviewer` ∥ `browser-qa` | Review verdict, E2E report | — |
-| 2b. Fix rounds (auto-fix loop) | `implementer` | Evidence | loop stop condition (see quality-gates) |
+| 2b. Fix + post-fix verify | `implementer`, then focused `browser-qa` + `reviewer` | Evidence | still red after **2** fix cycles |
 | 3. Pull request | you, via [pr.md](pr.md) | PR URL | gate in quality-gates fails |
+| Learn (conditional) | you, via `/learn` | lesson file update or skip | — |
 
 ## Invocation
 
@@ -65,9 +67,61 @@ always win over routing.
 
 ```text
 implement #42
-→ Phase 0 → branch → implementer (pinned effort)
-  → [reviewer ∥ browser-qa (composer standard)] → fix round? → PR
+→ Phase 0 → branch → run-state start → implementer
+  → [reviewer ∥ browser-qa] → fix cycles (≤2) → PR → learn? → run-state clear
 ```
+
+## Active run (stop-hook opt-in)
+
+After the working branch exists, start an opt-in run so the Cursor `stop` hook
+can block premature exit. Resolve the helper (project install vs personal):
+
+```bash
+RS=".cursor/hooks/ozzy-run-state.sh"
+[[ -x "$RS" ]] || RS="$HOME/.cursor/hooks/ozzy-run-state.sh"
+"$RS" start --skill implement --issue <N>
+# When Cursor exposes a stable conversation id for this chat, also pass:
+#   --conversation-id <id>
+```
+
+Update gates as they pass (never write `.git/ozzy` from the shell — the guard
+blocks that; only this helper may write `active-run.json`):
+
+```bash
+"$RS" set next_step='…'
+"$RS" mark local_ci
+"$RS" mark post_fix_verify   # or post_fix_verify=skipped
+```
+
+**Terminal exit:** After `"$RS" start`, run **`"$RS" clear` on every exit** —
+PR opened, `no-pr` (after Learn), CI still red after 3 repair attempts, Phase 2b
+exhausted, implementer blocked (>30 files / unrecoverable), or user abort. Never
+leave `active-run.json` behind. (Before `start`, there is nothing to clear.)
+
+If neither helper path exists, tell the user to run `make upgrade PROJECT=<path>`
+(or `make install-hooks` / `make install-personal`) from Ozzy; do not write
+`.git/ozzy` by hand.
+
+Track whether **rework** happened this run (local CI/E2E failure fixed, or
+Phase 2b review fix). That flag feeds the conditional `/learn` step.
+
+## Autonomous local CI / test repair (Phases 1, 2b, 3)
+
+When the profile's test suite, lint, or **local CI** fails: **do not stop to
+ask the user.** Diagnose, fix, and re-verify autonomously:
+
+1. Read the failing output (tail + failing sections only).
+2. Re-run the **specific** failing test or lint check first (fast feedback).
+3. Fix the root cause via `implementer` (or yourself for a one-line CI config
+   typo). **Anti-cheat:** never weaken assertions, add `skip`/`xit`/`pending`,
+   lower coverage thresholds, delete failing tests, or bypass hooks/checks to
+   make the suite pass — see [quality-gates.md](../_reference/quality-gates.md).
+4. Re-run the **full** local CI (profile CI command / `make run_ci` when present).
+5. Repeat up to **3 attempts** total. Still red → stop with a clear diagnosis
+   (command, exit code, root cause, what was tried). Mark rework occurred if
+   any attempt fixed a prior red run.
+
+Reuse the existing six subagents only — do not invent new ones.
 
 ## Phase 0 — Issue + rules gate (mandatory)
 
@@ -80,11 +134,13 @@ implement #42
    `gh` fails (auth, not found) → report and stop, unless the user pasted the
    issue body in chat.
 
-2. **Plan check.** The body must contain: **Approach**, **Slices (in TDD
-   order)**, **Files to touch**, **Migrations**, **Acceptance criteria**,
+2. **Spec / plan check.** The body must contain: **Approach**,
+   **Implementation slices** (legacy heading **Slices (in TDD order)** still
+   accepted on older issues), **Files to touch**, **Migrations**, **Acceptance
+   criteria** with **`AC-*` IDs** (legacy numbered When/Then still accepted),
    **Tests** (with **E2E needed?**), **Assumptions**, **Risks / open questions**,
-   **Out of scope**. Missing → stop: "this issue has no implementation plan;
-   run `create-issue-gh`". Do not invent one.
+   **Out of scope**. Missing → stop: "this issue has no Spec / implementation
+   plan; run `create-issue-gh`". Do not invent one.
    A **Risks / open questions** item, or a **Assumptions** entry marked
    `[unconfirmed]`, that would change a slice → stop and ask. Do not edit
    the issue to answer it. Do not implement on an unconfirmed assumption that
@@ -96,7 +152,7 @@ implement #42
    ## Issue summary
    - #N: <title> (<url>) — state, labels
    - Plan: <issue body, unchanged>
-   - Acceptance criteria: the numbered When/Then list, unchanged
+   - Acceptance criteria: AC-1..N When/Then list, unchanged
    - Assumptions: <list or none>
    - Out of scope: <plan's Out of scope>
    - E2E needed: yes | no (from the plan)
@@ -122,7 +178,7 @@ present · no blocking open question · rules read in full · both blocks ready.
 - Idempotent re-run: if the branch already has work for this issue, continue
   from the slices still marked partial/N/A — do not redo finished slices.
 
-No commit and no push here.
+No commit and no push here. Then start the active run (see above).
 
 ## Phase 1 — Implement (delegated)
 
@@ -134,26 +190,44 @@ not see this chat — its prompt must contain:
 
 - Workspace profile, Issue summary (plan verbatim), `## Rules loaded`
 - Working branch name; "do not commit, push, or switch branches"
-- Follow the plan slice by slice; report deviations, never rewrite the plan
-- TDD per slice; surgical scope; ≤ 30 files versus base or stop and report
-- Each numbered **Acceptance criterion** becomes a test in the project's test
-  framework (from AGENTS.md / project config) that **fails first** (red)
-  before production code for that criterion. Assert the WHEN/THEN as written
+- Follow **Implementation slices** by behavior / AC; report deviations, never
+  rewrite the Spec. Respect **Out of scope** strictly.
+- **Spec-driven (AC-guided) implementation** — see implementer agent:
+  - **Test-first (mandatory only for):** bug fixes (failing regression first) and
+    critical business logic (pricing/calculations, auth/permissions, state machines,
+    webhooks/idempotency).
+  - **Behavior-first** for UI/Hotwire, CSS, simple CRUD, scaffolds, configs,
+    straightforward refactors — implement then verify with integration/request/system
+    specs + `browser-qa` when E2E applies.
+  - Prefer integration/request specs and E2E over mock-heavy unit tests.
+- Surgical scope; ≤ 30 files versus base or stop and report
+- Before finishing: **Spec → Code → Test traceability** — every `AC-*` has
+  implementation + verification; nothing from Out of scope leaked in
 - Project conventions from the project's rules and `AGENTS.md` (base classes,
   folder layout, naming); persistence hooks / callbacks only normalize, side
   effects live in services/jobs; migrations via `schema-via-migrations`
-- Done = gates **G1** and **G2** of [quality-gates.md](../_reference/quality-gates.md),
-  returned as `## Implementation report` + `## Evidence` with a
-  **criterion → test** map (every criterion listed)
+- Done = gates **G1**, **G2**, **G7** (when configured), and opt-in **G9/G10** as
+  applicable per [quality-gates.md](../_reference/quality-gates.md);
+  returned as `## Implementation report` + `## Evidence` with an
+  **AC → verification** map (every AC listed; note test-first regressions)
+- Anti-cheat and the autonomous repair loop apply inside the subagent too
 
 **After Phase 1 (you):** check the Evidence block (exit codes, coverage, file
-count, criterion → test). Run `git diff --stat <base>...` yourself. Missing
-evidence, a criterion without a test, or a red suite → resume the same
-subagent once with the gap; still red → **escalate once**: relaunch the
-`implementer` at the escalation target (one effort step above its pin,
-resolved in models.md) with a short summary of what failed and the failing output; still red → keep going
-with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until the suite is green or a
-loop stop condition is hit; if it is, stop and report. Map changes to slices (done / partial / N/A).
+count, AC → verification). Run `git diff --stat <base>...` yourself.
+
+- **Missing evidence, an AC without verification, or failed traceability** (but
+  not merely a red suite): resume the same subagent once with the gap; still
+  incomplete → **escalate once** to relaunch `implementer` at the escalation
+  target with what failed.
+- **Red suite / local CI failure:** go straight to the **autonomous local CI /
+  test repair** loop (≤ 3 attempts; same steps as
+  [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)) —
+  do not stack resume/escalate on top.
+
+Then run (or confirm) **local CI**. On failure, use that same repair loop. Still
+red after 3 attempts → stop with diagnosis, **`"$RS" clear`**, report. On green:
+`"$RS" mark local_ci` (re-mark after Phase 2b if CI was dirtied). Map slices
+(done / partial / N/A).
 
 ## Phase 2 — Verify (parallel, read-only)
 
@@ -162,7 +236,7 @@ they can share the checkout). Omit Task `model` unless the matching flag was set
 
 | Subagent | When | Prompt includes |
 |----------|------|-----------------|
-| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (including Acceptance criteria), Rules loaded |
+| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (AC-1..N, Out of scope), Rules loaded; **Spec-to-diff** anti-drift |
 | `browser-qa` (`e2e-with`) | views / UI components / interactive or multi-step flows changed, or plan says **E2E needed: yes** | dev URL, journeys from acceptance criteria, clean state, credentials |
 
 Before `browser-qa`: make sure the stack is up (profile start command, e.g. `make up` —
@@ -180,32 +254,60 @@ rerun twice.
 Skip `browser-qa` with a stated reason when the change is backend-only and
 integration tests cover the acceptance criteria.
 
-## Phase 2b — Fix rounds (auto-fix loop)
+## Phase 2b — Fix cycles + post-fix verification (max 2 cycles)
 
-Only when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
-**FAIL**. Launch `implementer` (same effort as Phase 1; at the escalation target if Phase 1 already escalated) again with the findings list only (P0 then
-P1; P2/P3 listed as "optional, skip unless trivial"). Same constraints and
-Evidence. Then check its Evidence: if the suite, lint or coverage is still red,
-or browser-qa still fails, keep fixing with the
-[auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until
-green or a loop stop condition is hit. Do not launch another review unless the
-user asks; list anything still open in the PR body under **Known follow-ups**.
+Enter when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
+**FAIL**. Cap **total** fix cycles at **2**. Each cycle:
+
+1. Launch `implementer` (same effort as Phase 1; at the escalation target if
+   Phase 1 already escalated) with the findings list only (P0 then P1; P2/P3
+   listed as "optional, skip unless trivial"). Same constraints, Evidence, and
+   anti-cheat rules. Mark rework occurred.
+2. **Whenever Phase 2b edits code**, automatically run a **focused post-fix
+   verification** (do not skip):
+   - `browser-qa` again when E2E applied in Phase 2 (or when the fix touched UI).
+   - A focused `reviewer` pass checking **only the Phase 2b diff** against the
+     prior P0/P1 findings and regressions (not a full re-review of the whole PR).
+3. If local CI is red after the fix, run the autonomous CI repair loop (shares
+   the same 3-attempt budget for this phase's CI failures; steps per
+   [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)).
+4. If still FIX_REQUIRED / FAIL after **2** cycles → **`"$RS" clear`**, stop and
+   report clearly; list leftovers under **Known follow-ups**. Do not open the
+   PR unless the user overrides.
+
+When Phase 2 needed no fixes: mark
+`ozzy-run-state.sh mark post_fix_verify=skipped`. When post-fix verification
+passes: `mark post_fix_verify`.
 
 ## Phase 3 — Pull request (CI-gated)
 
-Skip when `no-pr`. Otherwise read and follow [pr.md](pr.md) in full. Summary
+Skip when `no-pr` — after Learn (if rework), **`"$RS" clear`** and return. Otherwise read and follow [pr.md](pr.md) in full. Summary
 of the hard gates (details in [quality-gates.md](../_reference/quality-gates.md)):
-never on the default branch · no secrets · **≤ 30 files** · local CI green
+never on the default branch · no secrets · **G3** size · **G7** green · **G8** tier in PR body · local CI green
 before push · `Fixes #<N>` (or `Refs #<N>`) · comment the PR URL on the issue.
+
+If local CI fails here, use the autonomous repair loop (up to 3 attempts) —
+do not stop to ask. Still red → do not push; **`"$RS" clear`**, report.
+
+On success: mark `local_ci` and `post_fix_verify` if needed, then **`"$RS" clear`**
+before or after Learn.
 
 Return: PR URL, base ← head, CI outcome, issue link, commit created (yes/no),
 reviewer verdict, browser-qa overall, and any Known follow-ups.
 
+## Learn (conditional)
+
+After Phase 3 (or after Phase 2b when `no-pr`), if **rework occurred** this
+run (any local CI/E2E failure that you fixed, or any Phase 2b review fix),
+run the [`learn`](../learn/SKILL.md) skill once. If everything passed on the
+first try, **skip** `/learn` (zero extra tokens).
+
 ## Checklist
 
 - [ ] Phase 0: issue fetched · plan sections present (including Acceptance criteria and Assumptions) · no blocking question or unconfirmed assumption that changes a slice · rules read in full
-- [ ] Branch: non-default branch before any edit; no commit/push yet
-- [ ] Phase 1: Evidence checked (suite green, coverage, lint, ≤ 30 files, every criterion → a red-first test)
+- [ ] Branch: non-default branch before any edit; active-run started; no commit/push yet
+- [ ] Phase 1: Evidence (G1 diff coverage, G2, G7 security, new-deps, risk tier, opt-in eval/mutation, ≤30 files / ≤700 lines, AC traceability); CI repair ≤ 3 attempts if needed
 - [ ] Phase 2: reviewer ∥ browser-qa launched together (or skip reason stated)
-- [ ] Phase 2b: red gates fixed via the auto-fix loop until green or a stop condition; leftovers listed
-- [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue
+- [ ] Phase 2b: ≤ 2 fix cycles; each edit followed by focused post-fix verification
+- [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue; active-run cleared
+- [ ] Learn: ran only when rework occurred

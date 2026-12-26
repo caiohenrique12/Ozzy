@@ -57,9 +57,15 @@ for f in "$OZZY_ROOT"/hooks/*.sh "$OZZY_ROOT"/hooks/pre-push "$OZZY_ROOT"/script
   [[ -e "$f" ]] || continue
   bash -n "$f" 2>/dev/null || { echo "FAIL $f: bash syntax error"; fail=1; }
 done
-if command -v python3 >/dev/null 2>&1 && [[ -f "$OZZY_ROOT/hooks/hooks.json.example" ]]; then
-  python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$OZZY_ROOT/hooks/hooks.json.example" 2>/dev/null \
-    || { echo "FAIL hooks/hooks.json.example: invalid JSON"; fail=1; }
+if command -v python3 >/dev/null 2>&1; then
+  for f in "$OZZY_ROOT"/scripts/*.py; do
+    [[ -e "$f" ]] || continue
+    python3 -m py_compile "$f" 2>/dev/null || { echo "FAIL $f: python syntax error"; fail=1; }
+  done
+  if [[ -f "$OZZY_ROOT/hooks/hooks.json.example" ]]; then
+    python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$OZZY_ROOT/hooks/hooks.json.example" 2>/dev/null \
+      || { echo "FAIL hooks/hooks.json.example: invalid JSON"; fail=1; }
+  fi
 fi
 
 if [[ $fail -eq 0 ]]; then echo "ok: skills and agents valid"; fi

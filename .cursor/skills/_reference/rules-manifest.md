@@ -34,12 +34,19 @@ violated convention. `testing` is always included when behavior changes.
 
 | File | Why |
 |------|-----|
-| `.cursor/rules/development-principles.mdc` | TDD, surgical changes, KISS/YAGNI, layer SRP |
+| `.cursor/rules/development-principles.mdc` | Spec-first / selective test-first, surgical changes, KISS/YAGNI, layer SRP |
 | the rules index in `.cursor/rules/` (if present) | Index — confirms no rule file was missed |
 | `.cursor/rules/anti-patterns.mdc` | God objects, service graveyard, hidden side effects |
 | `.cursor/rules/testing.mdc` | Test framework, fixtures, no live HTTP |
+| `.cursor/rules/ozzy-lessons.mdc` (if present) | Repo-local lessons from `/learn` (non-obvious gotchas; `alwaysApply: false`) |
 | a CLI / environment rule (if present) | How commands run: host vs container, task-runner targets |
 | `AGENTS.md` | CLI entry (container or host), test commands, project conventions |
+
+After `make upgrade` / `make sync`, if the project has
+`.cursor/rules/development-principles.mdc`, skim it once: when it still mandates
+blanket TDD for every change, align its wording with **spec-first, selective
+test-first** (Ozzy hub skills) so `implementer` is not fighting the rule on
+re-read.
 
 ## Step C — Layer rules
 
@@ -69,10 +76,12 @@ De-duplicate — each file is read once.
 ```text
 ## Rules loaded
 - Always-on: development-principles, rules index, anti-patterns, testing, AGENTS.md
+- Lessons: ozzy-lessons.mdc (if present) | none
 - Layer/topic: models, controllers, services, …
 - Missing in this repo: <rule files listed above that do not exist>
 - Predicted touchpoints: <dirs/files likely to change>
 ```
+
 
 Pass this block **verbatim** to every subagent — subagents start with a clean
 context and do not see the parent chat.

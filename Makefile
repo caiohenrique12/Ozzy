@@ -1,4 +1,4 @@
-.PHONY: help install-personal sync check install-hooks test-hooks
+.PHONY: help install-personal sync upgrade check install-hooks test-hooks
 
 OZZY_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 SKILLS_SRC := $(OZZY_ROOT)/.cursor/skills
@@ -12,8 +12,10 @@ help:
 	@echo "  make install-personal     Symlink skills (+ _reference) to ~/.cursor/skills/ and agents to ~/.cursor/agents/"
 	@echo "  make sync PROJECT=path    Install skills + agents into PROJECT/.cursor/"
 	@echo "  make sync PROJECT=path LINK=1   Use symlinks instead of rsync copy"
-	@echo "  make install-hooks PROJECT=path Install the ozzy hooks (safety guard) into PROJECT"
-	@echo "  make test-hooks           Run the guard / push-lock tests in a temp git repo"
+	@echo "  make upgrade PROJECT=path Idempotent: sync skills/agents + install/merge hooks (incl. stop)"
+	@echo "  make upgrade PROJECT=path LINK=1   Same, with symlinked skills/agents"
+	@echo "  make install-hooks PROJECT=path Install/merge the ozzy hooks into PROJECT"
+	@echo "  make test-hooks           Run the guard / stop / push-lock tests in a temp git repo"
 	@echo "  make check                Validate SKILL.md / agent frontmatter and relative links"
 	@echo ""
 	@echo "To symlink into a single project (keeps other project agents):"
@@ -36,10 +38,29 @@ install-personal: check
 		ln -sfn "$$f" "$(PERSONAL_AGENTS)/$$(basename "$$f")"; \
 		echo "linked agent $$(basename "$$f")"; \
 	done
+	@# Personal hooks: merge Ozzy entries into ~/.cursor/hooks.json and copy scripts
+	@mkdir -p "$(HOME)/.cursor/hooks"
+	@for f in ozzy-guard.sh ozzy-verify.sh ozzy-stop.sh ozzy-run-state.sh; do \
+		cp -f "$(OZZY_ROOT)/hooks/$$f" "$(HOME)/.cursor/hooks/$$f"; \
+		chmod +x "$(HOME)/.cursor/hooks/$$f"; \
+		echo "installed ~/.cursor/hooks/$$f"; \
+	done
+	@# Personal hooks.json uses ./hooks/... paths (relative to ~/.cursor/)
+	@tmp=$$(mktemp); \
+	sed 's|\.cursor/hooks/|./hooks/|g' "$(OZZY_ROOT)/hooks/hooks.json.example" > "$$tmp"; \
+	python3 "$(OZZY_ROOT)/scripts/merge-hooks-json.py" "$$tmp" "$(HOME)/.cursor/hooks.json"; \
+	rm -f "$$tmp"
 
 sync: check
 	@test -n "$(PROJECT)" || (echo "Usage: make sync PROJECT=/path/to/project [LINK=1]" && exit 1)
 	@$(OZZY_ROOT)/scripts/sync-to-project.sh "$(PROJECT)" $(if $(LINK),--link,)
+
+# Idempotent upgrade path for existing projects: skills + agents + hooks (merged).
+upgrade: check
+	@test -n "$(PROJECT)" || (echo "Usage: make upgrade PROJECT=/path/to/project [LINK=1]" && exit 1)
+	@$(OZZY_ROOT)/scripts/sync-to-project.sh "$(PROJECT)" $(if $(LINK),--link,)
+	@$(OZZY_ROOT)/scripts/install-hooks.sh "$(PROJECT)"
+	@echo "upgrade complete: $(PROJECT)"
 
 install-hooks:
 	@test -n "$(PROJECT)" || (echo "Usage: make install-hooks PROJECT=/path/to/project" && exit 1)

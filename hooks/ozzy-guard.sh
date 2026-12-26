@@ -45,8 +45,9 @@ if printf '%s' "$cmd" | grep -Eq 'OZZY_SKIP_GATE|core\.hooksPath'; then
   respond deny "the push gate can only be bypassed by a human outside the agent."
 fi
 if printf '%s' "$cmd" | grep -Eq '(>|>>|tee|cp|mv|touch|ln|rm|sed -i|dd|install|chmod)[^|;&]*\.git/(ozzy|hooks)'; then
-  respond deny "writing .git/ozzy or .git/hooks from the shell is blocked; markers come only from ozzy-verify.sh."
+  respond deny "writing .git/ozzy or .git/hooks from the shell is blocked; use ozzy-verify.sh (markers) or ozzy-run-state.sh (active-run)."
 fi
+
 
 # 1. Never hand-edit the generated schema from the shell (schema-via-migrations).
 #    db/schema.rb and db/structure.sql are examples of generated schema files.

@@ -57,7 +57,7 @@ the harness offers one.
 | Agent | Default `model:` (frontmatter) | Effort / speed | Why |
 |-------|--------------------------------|----------------|-----|
 | Orchestrator (the skill, parent chat) | whatever you pick in the UI; prefer Cursor model, **medium** | medium | Coordinates, does not write production code. OpenAI calls `medium` the balanced default for agentic work. |
-| `planner` | `claude-opus-5[effort=high]` | high | Short, high-judgement plan (Mermaid, TDD slices, ≤30 files). OpenAI: `high` for deep planning. Anthropic: `high` thinks on most requests that benefit from it. Override with `plan-with=`. |
+| `planner` | `claude-opus-5[effort=high]` | high | Short, high-judgement Spec (Mermaid, AC-ordered slices, ≤30 files). Override with `plan-with=`. |
 | `implementer` | `grok-4.6[effort=medium,fast=false]` | medium (`standard`), standard speed | Experiment: starts at `medium` and escalates once to `high` on red evidence (protocol in [model-routing.md](model-routing.md)). Fast on Grok is **2×** token price ([pricing](https://cursor.com/docs/models-and-pricing)). Override with `implement-with=`. |
 | `reviewer` | `gpt-5.6-sol[effort=medium]` | medium (`standard`) | Experiment: first-pass review at `medium`; class `L` and `Confidence: low` reruns use `gpt-5.6-sol[effort=high]`. A **different family** than the implementer. Fallback: `sonnet-5-high`. Override with `review-with=`. |
 | `browser-qa` | `composer-2.5[fast=false]` | n/a (Composer has Fast, not a published effort ladder) | Tool-heavy UI walk; Cursor's built-in Browser subagent already uses a faster/cheaper model for noisy snapshots. Standard Composer is the cheap included-pool option (see costs below). Override with `e2e-with=` / `model=`. |

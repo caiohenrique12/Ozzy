@@ -13,7 +13,7 @@ disable-model-invocation: true
 **Workspace profile**, especially the **CI** command. When the `Makefile`
 defines **`run_ci`**, that command is **`make run_ci`** — use it for Step 3;
 do not substitute bare `bin/ci`, `bin/ci --sequential`, or `make tests` alone.
-Gates G3–G5 are in [quality-gates.md](../_reference/quality-gates.md).
+Gates G1–G8 (and opt-in G9–G10) are in [quality-gates.md](../_reference/quality-gates.md).
 
 Gate every PR on a green local CI run. Do not push or open a PR if CI fails.
 If CI is red, fix it with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
@@ -26,8 +26,9 @@ Copy and track:
 PR Progress:
 - [ ] 1. Gather git/PR context
 - [ ] 2. Commit uncommitted work (if any)
-- [ ] 2b. Review size ≤ 30 files (G3)
-- [ ] 3. Run local CI (`make run_ci` when the Makefile defines `run_ci`); if red, fix and re-run (auto-fix loop)
+- [ ] 2b. Review size ≤ 30 files and ≤ 700 lines (G3)
+- [ ] 2c. Security/SCA/secrets (G7) + new-deps check
+- [ ] 3. Run local CI (`make run_ci` when the Makefile defines `run_ci`); if red, [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until green or a stop condition
 - [ ] 4. Only when CI is green, push the changes
 - [ ] 5. Create the PR
 - [ ] 6. Return the PR URL
@@ -97,15 +98,29 @@ EOF
 After committing (or if already clean), if there are still **no commits ahead
 of base**, stop — do not open an empty PR.
 
-## Step 2b — Review size
+## Step 2b — Review size (G3)
 
 ```bash
 git diff --name-only <base>...HEAD | wc -l
+git diff <base>...HEAD --numstat
 ```
 
-Over 30 files → stop before CI. Tell the user the count and propose a split
-(Cursor's built-in `/split-to-prs` can help). Continue only if the user accepts
-a larger PR explicitly.
+Over **30 files** or **~700 changed lines** (exclude lockfiles/generated when
+obvious) → stop before CI. Propose a split (`/split-to-prs`).
+
+## Step 2c — Security & dependencies (G7)
+
+Run profile **Security/SCA** and **secrets** commands (workspace.md). If unset,
+run free stack tools on PATH when available (`brakeman`, `bundler-audit`,
+`pip-audit`, `npm audit`, `gitleaks`, etc.) — do not install new packages from
+this skill.
+
+Diff dependency manifests (`Gemfile`, `package.json`, `pyproject.toml`, …). Any
+**new** dependency must appear in the linked issue/Spec or be justified in the PR
+body; else stop or mark **High Risk**.
+
+Optional: if profile defines **eval** / **mutation** and the diff triggers them
+(quality-gates G9–G10), run before CI; record pass or `skipped — not configured`.
 
 ## Step 3 — Run local CI
 
@@ -157,14 +172,21 @@ Use `gh`. Never update git config. Never use `git`/`gh` `-i` flags.
 
 **Title:** concise, matches recent PRs / commit style. Prefer under ~72 chars.
 
-**Body:**
+**Body:** lead with risk tier (G8). **High Risk** must include a visible human-review banner.
 
 ```markdown
+> **PR Risk Tier:** Low | High — <one-line reason>
+> _(High Risk: mandatory human review before merge.)_
+
 ## Summary
 <1-3 bullets of what changed and why>
+## New dependencies
+<none | name each + justification if not in the issue>
 
 ## Test plan
 - [ ] <concrete verification steps>
+- [ ] Security/SCA/secrets (G7) green
+- [ ] Diff coverage / AC verification
 
 Fixes #<N>
 ```
