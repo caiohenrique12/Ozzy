@@ -40,7 +40,7 @@ adds no model call of its own (model routing: no subagent for a few tool calls).
 | 2. Decide | you (`planner` only for `L` / low confidence) | fix plan, in the diagnosis | the fix means weakening a test, a threshold or a rule |
 | 3. Fix | you for `S`, `implementer` for `M`/`L` | red test, then green | auto-fix loop stop condition |
 | 4. Review | `reviewer` (`M`/`L` only) | verdict | `FIX_REQUIRED` left after a loop stop condition |
-| 5. Commit + verify | you + `ozzy-verify.sh` | marker for HEAD | unit or e2e red after a loop stop condition |
+| 5. Full suite → commit → verify | you + `ozzy-verify.sh` | marker for HEAD | unit or e2e red after a loop stop condition |
 | 6. Push | you (the hook checks) | pushed SHA | `no-push`, or the hook denies |
 
 ## Phase 0 — Branch and class
@@ -104,6 +104,9 @@ adds no model call of its own (model routing: no subagent for a few tool calls).
   fixing with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
   until green or a loop stop condition is hit.
 - Mutating migrations or the generated schema: `schema-via-migrations`.
+- UI touched: search existing shared UI components before adding a new one;
+  reuse or minimally extend, and justify any new component
+  ([ui-component-reuse.md](../_reference/ui-component-reuse.md)).
 
 ## Phase 4 — Review
 
@@ -113,8 +116,13 @@ list anything still open in the final report. `S` skips review.
 
 ## Phase 5 — Commit and verify (the gate)
 
-1. Commit the fix yourself (short message, why not what; no secrets).
-2. Run the gate on the committed, clean tree:
+1. **Pre-commit gate (G1/G5):** run the full test suite from the Workspace
+   profile (e.g. `make tests`) and confirm exit `0`. Red → back to Phase 3 with
+   the failing output and follow the
+   [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates).
+   Never commit while tests are red or were skipped to get green.
+2. Commit the green fix yourself (short message, why not what; no secrets).
+3. Run the gate on the committed, clean tree to bind the marker to `HEAD`:
 
    ```bash
    .cursor/hooks/ozzy-verify.sh run --unit '<unit command from the profile>' \
@@ -125,11 +133,12 @@ list anything still open in the final report. `S` skips review.
    only when both exit 0 and the tree is still clean. Read only its exit code and
    the log tail it prints. `.ozzy/verify.env`, when the project has one, overrides
    the commands you pass.
-3. Red → back to Phase 3 with the failing output, fix, commit and re-run, following
+4. Red → back to Phase 3 with the failing output, fix, re-run the full suite
+   (exit `0`), commit and re-run the gate, following
    the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until
    the gate exits 0 or a loop stop condition is hit. Any new commit
    needs a new run: the marker belongs to one SHA.
-4. Also run the profile's lint check (G2) and, before opening a PR, the local CI
+5. Also run the profile's lint check (G2) and, before opening a PR, the local CI
    (G4) via [create-pr](../create-pr/SKILL.md). A red lint or CI follows the same
    auto-fix loop.
 
@@ -151,6 +160,7 @@ was pushed and the branch, and anything not verified.
 ## Rules
 
 - No edit before a reproduction and a diagnosis; no push without the marker.
+- No commit before the full test suite exits `0` on the tree being committed.
 - Never skip, delete or weaken a test to get green; never `--no-verify`.
 - Never write `.git/ozzy/*` or set `OZZY_SKIP_GATE`; only `ozzy-verify.sh` writes
   the marker, and only a human bypasses the gate.

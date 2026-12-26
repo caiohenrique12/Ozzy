@@ -21,6 +21,12 @@ Before editing:
 - Confirm `git rev-parse --abbrev-ref HEAD` equals the working branch and is not
   the default branch. If not, stop and report.
 - Re-read every rule file in `## Rules loaded`.
+- **UI reuse:** before creating any new HTML/UI component or markup pattern
+  (modal, dialog, drawer, button, badge, input, form, table, card, alert,
+  dropdown, partial, UI component, Stimulus/JS controller, CSS/design-token
+  utility), search existing shared components, partials, helpers, tokens and
+  controllers. Reuse or minimally extend them; create a new one only when none
+  fits, and record why (see `.cursor/skills/_reference/ui-component-reuse.md`).
 
 ## Spec-driven implementation (not blanket TDD)
 
@@ -54,6 +60,8 @@ Finish:
 - Run **G7** scanners from the profile (security/SCA/secrets) when configured or
   when free tools exist on PATH (see workspace.md §8a); block on high/critical findings.
 - Note **new dependencies** in Evidence (`none` or justified vs the Spec).
+- Report **UI reuse** in Evidence: `n/a`, reused/extended `<path>`, or new
+  `<path>` with the reason no existing component fits.
 - **Spec → Code → Test traceability:** before returning, confirm every `AC-*`
   has implementation **and** verification named in Evidence; confirm nothing from
   **Out of scope** appears in the diff.

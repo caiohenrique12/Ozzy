@@ -201,6 +201,9 @@ not see this chat — its prompt must contain:
     specs + `browser-qa` when E2E applies.
   - Prefer integration/request specs and E2E over mock-heavy unit tests.
 - Surgical scope; ≤ 30 files versus base or stop and report
+- **UI reuse:** search existing shared UI components, partials, helpers,
+  tokens and controllers before creating any new one; reuse or minimally
+  extend; justify any new component ([ui-component-reuse.md](../_reference/ui-component-reuse.md))
 - Before finishing: **Spec → Code → Test traceability** — every `AC-*` has
   implementation + verification; nothing from Out of scope leaked in
 - Project conventions from the project's rules and `AGENTS.md` (base classes,
@@ -236,7 +239,7 @@ they can share the checkout). Omit Task `model` unless the matching flag was set
 
 | Subagent | When | Prompt includes |
 |----------|------|-----------------|
-| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (AC-1..N, Out of scope), Rules loaded; **Spec-to-diff** anti-drift |
+| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (AC-1..N, Out of scope), Rules loaded; **Spec-to-diff** anti-drift; **UI reuse** check when the diff adds UI |
 | `browser-qa` (`e2e-with`) | views / UI components / interactive or multi-step flows changed, or plan says **E2E needed: yes** | dev URL, journeys from acceptance criteria, clean state, credentials |
 
 Before `browser-qa`: make sure the stack is up (profile start command, e.g. `make up` —
@@ -309,5 +312,5 @@ first try, **skip** `/learn` (zero extra tokens).
 - [ ] Phase 1: Evidence (G1 diff coverage, G2, G7 security, new-deps, risk tier, opt-in eval/mutation, ≤30 files / ≤700 lines, AC traceability); CI repair ≤ 3 attempts if needed
 - [ ] Phase 2: reviewer ∥ browser-qa launched together (or skip reason stated)
 - [ ] Phase 2b: ≤ 2 fix cycles; each edit followed by focused post-fix verification
-- [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue; active-run cleared
+- [ ] Phase 3: pr.md followed; full test suite green before every commit; CI green before push; PR linked to issue; active-run cleared
 - [ ] Learn: ran only when rework occurred

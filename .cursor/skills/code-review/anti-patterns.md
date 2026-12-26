@@ -52,3 +52,13 @@ weakened to pass.
 
 **Good:** each acceptance criterion gets a test that fails first (red), then
 the minimal code makes it pass.
+
+## Reinvented UI component → reuse or extend the existing one
+
+**Bad:** a new modal, dialog, drawer, button, badge, input, partial, or
+client-side controller is written from scratch while a shared component that
+covers the need already exists in the repo.
+
+**Good:** the existing component is rendered as is, or extended minimally
+(locals, slots, props, variants) without breaking its current callers. A new
+component appears only when none fits, with the reason recorded.

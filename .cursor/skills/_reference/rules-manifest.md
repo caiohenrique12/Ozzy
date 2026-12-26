@@ -40,6 +40,7 @@ violated convention. `testing` is always included when behavior changes.
 | `.cursor/rules/testing.mdc` | Test framework, fixtures, no live HTTP |
 | `.cursor/rules/ozzy-lessons.mdc` (if present) | Repo-local lessons from `/learn` (non-obvious gotchas; `alwaysApply: false`) |
 | a CLI / environment rule (if present) | How commands run: host vs container, task-runner targets |
+| `.cursor/skills/_reference/ui-component-reuse.md` (when `views` / UI or `frontend` is predicted) | Search existing shared UI components first; reuse or extend before creating new ones |
 | `AGENTS.md` | CLI entry (container or host), test commands, project conventions |
 
 After `make upgrade` / `make sync`, if the project has
