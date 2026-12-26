@@ -176,3 +176,51 @@ Do not accept "tests pass" without evidence. Subagents end with:
 ```
 
 The orchestrator re-runs **one** cheap check itself before the next phase.
+
+## Auto-fix loop (red gates)
+
+**Harness-loop** (`/implement` active-run, stop hook, phased review and fix
+cycles) owns phase order and when the run may exit; this loop is the shared
+red-gate repair cycle inside skills (`create-pr`, `fix`, `implement`) whenever
+a verification command fails.
+
+Applies whenever a verification or CI gate is red: unit tests, e2e, browser-qa
+**FAIL**, lint, typecheck, security scan, dependency audit, coverage,
+`make run_ci` / the profile's CI command, or a commit hook. A red gate that can
+be fixed is work to do, not a result to summarize. Inside `/implement`, the
+tighter **Autonomous local CI / test repair** budget (≤ 3 attempts) and Phase
+2b fix-cycle cap (≤ 2) still apply on top of this loop.
+
+Each **fix round**:
+
+1. **Diagnose** the root cause from the exit code and the failing sections of the
+   saved log (tail only, never the whole log).
+2. **Fix** the cause (the orchestrator itself for a small fix, or the
+   `implementer` when the skill delegates). Keep the change surgical (respect
+   **Anti-cheat** above).
+3. **Commit** the fix when the step is commit-gated (the tree was already
+   committed, or the gate runs on a committed `HEAD`).
+4. **Re-run** the same gate. Exit 0 → continue the workflow; once green, push
+   and open the PR when that is the next step. Still red → next round.
+
+Keep a short count of rounds and of the last error, so the stop conditions can
+be checked.
+
+**Never to get green:** skip, delete or weaken a test; loosen an assertion or
+lower a coverage threshold; silence, disable or relax a linter, typecheck or
+security scan; `--no-verify`.
+
+**Stop and report** (only these end the loop early):
+
+- The **exact same error** repeats **3 consecutive times** with no progress.
+- **5 fix rounds** in total (hard cap across the whole run; harness-loop may
+  stop earlier).
+- Diff safety (G3 / G5): the change would exceed **30 files** or **~700 lines**
+  versus base, or **secrets** appear in the diff.
+- External blockers or product/human decisions: missing credentials or env
+  vars, an external service down, or a failure that can only be resolved by
+  changing product behavior or weakening a check.
+
+When a stop condition is hit, report the failing command, its exit code, the
+root cause, the rounds tried, and which stop condition ended the loop. Do not
+push or open a PR on a red gate.

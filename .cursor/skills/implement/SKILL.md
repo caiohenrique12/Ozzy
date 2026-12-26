@@ -220,7 +220,9 @@ count, AC → verification). Run `git diff --stat <base>...` yourself.
   incomplete → **escalate once** to relaunch `implementer` at the escalation
   target with what failed.
 - **Red suite / local CI failure:** go straight to the **autonomous local CI /
-  test repair** loop (≤ 3 attempts) — do not stack resume/escalate on top.
+  test repair** loop (≤ 3 attempts; same steps as
+  [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)) —
+  do not stack resume/escalate on top.
 
 Then run (or confirm) **local CI**. On failure, use that same repair loop. Still
 red after 3 attempts → stop with diagnosis, **`"$RS" clear`**, report. On green:
@@ -267,7 +269,8 @@ Enter when the reviewer returned **FIX_REQUIRED** (P0/P1) or browser-qa has a
    - A focused `reviewer` pass checking **only the Phase 2b diff** against the
      prior P0/P1 findings and regressions (not a full re-review of the whole PR).
 3. If local CI is red after the fix, run the autonomous CI repair loop (shares
-   the same 3-attempt budget for this phase's CI failures).
+   the same 3-attempt budget for this phase's CI failures; steps per
+   [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)).
 4. If still FIX_REQUIRED / FAIL after **2** cycles → **`"$RS" clear`**, stop and
    report clearly; list leftovers under **Known follow-ups**. Do not open the
    PR unless the user overrides.

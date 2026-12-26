@@ -41,8 +41,11 @@ Tier policy, complexity classes and escalation: [model-routing.md](model-routing
    the diff, the plan and the rules. Prefer a different model family.
 4. **Handoff contract:** every subagent ends with its section from
    "Handoff blocks" below. The orchestrator checks it before the next phase.
-5. **Bounded loops:** at most one fix round after review (two only for
-   `code-review` full mode). Never loop until "perfect".
+5. **Bounded loops:** a red verification or CI gate is fixed until green with
+   the [auto-fix loop](quality-gates.md#auto-fix-loop-red-gates), which ends only
+   on its stop conditions. Review findings follow the fix rounds of the calling
+   skill (two rounds only for `code-review` full mode). Never loop until
+   "perfect" on optional P2/P3 items.
 6. **Right-sized effort, escalate on evidence:** each agent runs at the effort
    pinned in its file; the orchestrator escalates **once**, one effort step up,
    on red evidence or low reviewer confidence

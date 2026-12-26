@@ -38,9 +38,9 @@ adds no model call of its own (model routing: no subagent for a few tool calls).
 | 0. Branch + class | you | branch, `Complexity: S \| M \| L` | on the default branch with no way to branch |
 | 1. Investigate (no edits) | you | `## Diagnosis` | cause unproven, or not reproducible |
 | 2. Decide | you (`planner` only for `L` / low confidence) | fix plan, in the diagnosis | the fix means weakening a test, a threshold or a rule |
-| 3. Fix | you for `S`, `implementer` for `M`/`L` | red test, then green | red after one escalation |
-| 4. Review | `reviewer` (`M`/`L` only) | verdict | `FIX_REQUIRED` after one fix round |
-| 5. Commit + verify | you + `ozzy-verify.sh` | marker for HEAD | unit or e2e red |
+| 3. Fix | you for `S`, `implementer` for `M`/`L` | red test, then green | auto-fix loop stop condition |
+| 4. Review | `reviewer` (`M`/`L` only) | verdict | `FIX_REQUIRED` left after a loop stop condition |
+| 5. Commit + verify | you + `ozzy-verify.sh` | marker for HEAD | unit or e2e red after a loop stop condition |
 | 6. Push | you (the hook checks) | pushed SHA | `no-push`, or the hook denies |
 
 ## Phase 0 — Branch and class
@@ -100,13 +100,15 @@ adds no model call of its own (model routing: no subagent for a few tool calls).
 - `S`: you edit directly. `M`/`L`: launch the `implementer` with the profile,
   the diagnosis (as the plan), the rules loaded, and "do not commit or push".
   Check its Evidence block (G1, G2); red or incomplete → resume once, then
-  escalate once ([model-routing.md](../_reference/model-routing.md)), then stop.
+  escalate once ([model-routing.md](../_reference/model-routing.md)), then keep
+  fixing with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
+  until green or a loop stop condition is hit.
 - Mutating migrations or the generated schema: `schema-via-migrations`.
 
 ## Phase 4 — Review
 
 `M` and `L` only: launch the `reviewer` (read-only; `deep` for `L`) with the
-diagnosis, the diff and the rules. `FIX_REQUIRED` → one fix round, then continue;
+diagnosis, the diff and the rules. `FIX_REQUIRED` → fix the P0/P1 findings, then continue;
 list anything still open in the final report. `S` skips review.
 
 ## Phase 5 — Commit and verify (the gate)
@@ -123,18 +125,22 @@ list anything still open in the final report. `S` skips review.
    only when both exit 0 and the tree is still clean. Read only its exit code and
    the log tail it prints. `.ozzy/verify.env`, when the project has one, overrides
    the commands you pass.
-3. Red → back to Phase 3 with the failing output (one fix round). Any new commit
+3. Red → back to Phase 3 with the failing output, fix, commit and re-run, following
+   the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until
+   the gate exits 0 or a loop stop condition is hit. Any new commit
    needs a new run: the marker belongs to one SHA.
 4. Also run the profile's lint check (G2) and, before opening a PR, the local CI
-   (G4) via [create-pr](../create-pr/SKILL.md).
+   (G4) via [create-pr](../create-pr/SKILL.md). A red lint or CI follows the same
+   auto-fix loop.
 
 ## Phase 6 — Push
 
 Unless `no-push`: `git push -u origin HEAD` (never `--force`, never the default
 branch). If the hook denies, read its message and fix the cause; do not look for
-another way to push. For a CI failure on an open PR, after the push report the new
-run's status once (`gh run list --branch <branch> --limit 1`); a red result starts
-a new diagnosis, not an automatic loop. To open a PR, follow `create-pr`.
+another way to push. For a CI failure on an open PR, after the push check the new
+run's status (`gh run list --branch <branch> --limit 1`); a red result starts a
+new diagnosis and continues the auto-fix loop (Phase 1 → 6) until CI is green or
+a loop stop condition is hit. To open a PR, follow `create-pr`.
 
 ## Final report
 
@@ -148,4 +154,7 @@ was pushed and the branch, and anything not verified.
 - Never skip, delete or weaken a test to get green; never `--no-verify`.
 - Never write `.git/ozzy/*` or set `OZZY_SKIP_GATE`; only `ozzy-verify.sh` writes
   the marker, and only a human bypasses the gate.
-- Bounded loops: one fix round after review or a red gate, one escalation.
+- Red gates are fixed until green with the auto-fix loop; stop only on its stop
+  conditions (same error 3 consecutive times with no progress, 5 fix rounds in
+  total, over 30 files or secrets in the diff, external blocker or product
+  decision). Model escalation: once.
