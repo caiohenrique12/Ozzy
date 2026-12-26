@@ -1,0 +1,25 @@
+---
+description: Auto-route Ozzy skills by user intent; cost tiers and green gates without requiring slash commands.
+alwaysApply: true
+---
+
+# Ozzy intent router
+
+Match the latest user message to intent and **read + follow** the skill file (slash commands are optional).
+
+| Intent examples | Skill |
+|-----------------|-------|
+| implement #N, ship issue, work issue into a PR | `.cursor/skills/implement/SKILL.md` |
+| fix, broken test, red CI, failing check | `.cursor/skills/fix/SKILL.md` |
+| open PR, create PR, push and ship the branch | `.cursor/skills/create-pr/SKILL.md` |
+| open issue, create issue, file a ticket | `.cursor/skills/create-issue-gh/SKILL.md` |
+| review, code review | `.cursor/skills/code-review/SKILL.md` |
+| test the UI, browser smoke (post-change) | `.cursor/skills/browser-verify-changes/SKILL.md` |
+| full E2E, journey from scratch, end-to-end browser QA | `.cursor/skills/end2end-tests/SKILL.md` |
+| check logs, VPS error, audit logs | `.cursor/skills/vps-read-only-logs/SKILL.md` or `.cursor/skills/audit/SKILL.md` |
+
+**Cost routing:** Class **S** (≤5 files, no migration/auth/payments) → go straight to `fix` or `implementer`; **never** spin up `planner`. Use `planner` (Opus) only for `create-issue-gh` / new issue plans or class **L** risky work (see `.cursor/skills/_reference/model-routing.md`).
+
+**Green gate:** Do not stop while tests, lint, or CI are red; follow the bounded auto-fix loop in `.cursor/skills/_reference/quality-gates.md` until green or a hard stop.
+
+**Side effects:** Open issues, push branches, or create PRs only when the user **explicitly** asked for that outcome — not for exploratory questions or brainstorming.

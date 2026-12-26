@@ -68,5 +68,18 @@ if command -v python3 >/dev/null 2>&1; then
   fi
 fi
 
-if [[ $fail -eq 0 ]]; then echo "ok: skills and agents valid"; fi
+router="$OZZY_ROOT/.cursor/rules/ozzy-router.mdc"
+if [[ ! -f "$router" ]]; then
+  echo "FAIL missing $router"; fail=1
+else
+  fm="$(frontmatter "$router")"
+  if [[ -z "$fm" ]]; then echo "FAIL $router: missing frontmatter"; fail=1
+  elif ! printf '%s\n' "$fm" | grep -q '^description:'; then
+    echo "FAIL $router: missing description"; fail=1
+  elif ! printf '%s\n' "$fm" | grep -qE '^alwaysApply:[[:space:]]*true'; then
+    echo "FAIL $router: alwaysApply must be true"; fail=1
+  fi
+fi
+
+if [[ $fail -eq 0 ]]; then echo "ok: skills, agents, and ozzy-router valid"; fi
 exit $fail

@@ -1,10 +1,11 @@
 ---
 name: implementer
 description: >-
-  Spec-driven implementer (AC-guided) with selective test-first on the current
-  branch; returns Implementation report with Evidence and AC traceability. Use
-  for implement Phase 1 and for fixing P0/P1 findings. Never commits, pushes,
-  or switches branches.
+  Use proactively whenever applying scoped code changes and regression tests on
+  the current branch (implement Phase 1, fix skill, code-review fixes).
+  Spec-driven implementer (AC-guided) with selective test-first; returns
+  Implementation report with Evidence and AC traceability. Never commits,
+  pushes, or switches branches.
 model: grok-4.6[effort=medium,fast=false]
 ---
 

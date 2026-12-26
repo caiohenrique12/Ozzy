@@ -6,8 +6,8 @@ usage() {
 Usage: sync-to-project.sh PROJECT_DIR [--link]
 
 Copy (default) or symlink the full ozzy .cursor/skills tree into PROJECT_DIR/.cursor/skills,
-and each ozzy subagent (.cursor/agents/*.md) into PROJECT_DIR/.cursor/agents/
-(project-only agents with other names are left untouched).
+each ozzy subagent (.cursor/agents/*.md) into PROJECT_DIR/.cursor/agents/, and
+.cursor/rules/ozzy-router.mdc (project-only agents and other rule files are left untouched).
 
 Environment:
   OZZY_ROOT  Override hub location (default: parent of scripts/)
@@ -17,6 +17,8 @@ EOF
 OZZY_ROOT="${OZZY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 SRC="${OZZY_ROOT}/.cursor/skills"
 AGENTS_SRC="${OZZY_ROOT}/.cursor/agents"
+RULES_SRC="${OZZY_ROOT}/.cursor/rules"
+ROUTER_RULE="ozzy-router.mdc"
 LINK=0
 PROJECT=""
 
@@ -91,4 +93,21 @@ if [[ -d "$AGENTS_SRC" ]]; then
       echo "copied agent ${name}"
     fi
   done
+fi
+
+router_src="${RULES_SRC}/${ROUTER_RULE}"
+if [[ -f "$router_src" ]]; then
+  RULES_DEST="${PROJECT}/.cursor/rules"
+  mkdir -p "$RULES_DEST"
+  router_dest="${RULES_DEST}/${ROUTER_RULE}"
+  if [[ -L "$router_dest" || ( -e "$router_dest" && ! -f "$router_dest" ) ]]; then
+    rm -f "$router_dest"
+  fi
+  if [[ "$LINK" -eq 1 ]]; then
+    ln -sfn "$router_src" "$router_dest"
+    echo "linked rule ${ROUTER_RULE}"
+  else
+    cp -f "$router_src" "$router_dest"
+    echo "copied rule ${ROUTER_RULE} -> ${RULES_DEST}"
+  fi
 fi

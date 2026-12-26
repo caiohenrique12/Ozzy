@@ -46,3 +46,10 @@ if [[ -d "$AGENTS_SRC" ]]; then
     echo "linked agent $(basename "$f")"
   done
 fi
+
+ROUTER="${OZZY_ROOT}/.cursor/rules/ozzy-router.mdc"
+if [[ -f "$ROUTER" ]]; then
+  mkdir -p "${CURSOR_DIR}/rules"
+  ln -sfn "$ROUTER" "${CURSOR_DIR}/rules/ozzy-router.mdc"
+  echo "linked ozzy-router.mdc"
+fi

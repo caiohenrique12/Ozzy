@@ -16,19 +16,19 @@ App-specific values (URLs, test credentials, reset recipes) belong in that proje
 
 ## Skills
 
-Skills with `disable-model-invocation: true` **run only when you type the `/` command**. The others may be applied automatically when the request matches their description, or you can invoke them with `/` the same way.
+With `.cursor/rules/ozzy-router.mdc` (`alwaysApply: true`, installed by `make sync` / `make upgrade`), the agent routes by **intent** from natural-language requests — slash commands are optional. Skills with `disable-model-invocation: true` still run **only** when you type the `/` command (`learn`, `workspace-bootstrap`).
 
 | Skill | What it does | How to invoke |
 |-------|--------------|---------------|
-| `create-issue-gh` | Opens a GitHub issue with `gh`. The body **is the Spec** (lightweight Spec-First SDD): Approach, diagrams, AC-ordered implementation slices (selective test-first), `AC-1`… When/Then criteria, Assumptions, tests, risks, out of scope — input contract for `implement`. | `/create-issue-gh` only |
-| `implement` | Issue → PR: Spec gate → rules → branch → AC-guided implement (selective test-first) → review + UI in parallel → fix cycles + CI repair → PR → conditional `/learn`. | `/implement #42` only (also accepts a bare number or issue URL; flags below) |
+| `create-issue-gh` | Opens a GitHub issue with `gh`. The body **is the Spec** (lightweight Spec-First SDD): Approach, diagrams, AC-ordered implementation slices (selective test-first), `AC-1`… When/Then criteria, Assumptions, tests, risks, out of scope — input contract for `implement`. | Automatic (e.g. *create issue*, *file a ticket*) or `/create-issue-gh` |
+| `implement` | Issue → PR: Spec gate → rules → branch → AC-guided implement (selective test-first) → review + UI in parallel → fix cycles + CI repair → PR → conditional `/learn`. | Automatic (e.g. *implement #42*, *ship issue*) or `/implement #42` (flags below) |
 | `learn` | Records one non-obvious, **repo-local** lesson after real rework (CI/E2E or review fix). Prefers tests/hooks over prose. Skipped when everything passed first try. | `/learn` only (also called by `implement` when rework occurred) |
 | `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
-| `create-pr` | Commits shippable work; G3 size, G7 security/SCA/secrets, G8 risk tier in body; green local CI; pushes and opens PR with `gh`. | `/create-pr` only |
+| `create-pr` | Commits shippable work; G3 size, G7 security/SCA/secrets, G8 risk tier in body; green local CI; pushes and opens PR with `gh`. | Automatic (e.g. *open PR*, *create PR*) or `/create-pr` |
 | `workspace-bootstrap` | Documents optional `AGENTS.md` keys for security, diff coverage, eval, and mutation gates. | `/workspace-bootstrap` when onboarding a repo |
 | `code-review` | Orchestrates review → fix → re-review → last-round fix via subagents. Pass `read-only` for findings only, with no file edits. | Automatic or `/code-review` |
 | `browser-verify-changes` | UI smoke of the diff in the browser MCP, against the workspace dev stack. For from-scratch journeys with a database reset, use `end2end-tests`. | Automatic or `/browser-verify-changes` |
-| `end2end-tests` | End-to-end journeys from a clean state, clicking through the UI (no pasted deep links), with a PASS / FAIL / BLOCKED report. | `/end2end-tests` only |
+| `end2end-tests` | End-to-end journeys from a clean state, clicking through the UI (no pasted deep links), with a PASS / FAIL / BLOCKED report. | Automatic (full E2E from scratch) or `/end2end-tests` |
 | `audit` | Collects bounded app (web) and background-job log excerpts (local dev or production over read-only SSH), summarizes them with `log-summarizer`, and writes a short markdown note. | Automatic or `/audit` |
 | `vps-read-only-logs` | Reads `docker logs` on a VPS over a read-only SSH user, summarizes with `log-summarizer`, and writes an investigation note. | Automatic or `/vps-read-only-logs` |
 | `schema-via-migrations` | Ensures the database schema is never edited directly and changes only by running migrations. | Automatic |
@@ -211,6 +211,8 @@ ozzy/
   assets/logo.png
   .env.example
   .cursor/
+    rules/
+      ozzy-router.mdc             # alwaysApply intent router (synced into consumer repos)
     skills/
       _reference/                 # shared, not slash skills
         workspace.md
@@ -253,7 +255,7 @@ ozzy/
 ## Maintenance and caveats
 
 - **Source of truth.** Edit only in Ozzy. Model renamed? Update `_reference/models.md` only. Propagate with `make upgrade PROJECT=…` or `make install-personal`.
-- **Slash invocation.** With `disable-model-invocation`, typing `implement #42` without the slash does not trigger the skill — use `/implement #42`.
+- **Intent routing.** After `make upgrade`, `ozzy-router.mdc` routes common phrases to skills; `/implement` and friends still work. `learn` and `workspace-bootstrap` remain slash-only (`disable-model-invocation: true`).
 - **Model identifiers.** The documented form uses brackets (`grok-4.6[effort=medium,fast=false]`). If an id is not recognized, Cursor may fall back to the parent model **with no error**. Confirm in the picker and in [Models & Pricing](https://cursor.com/docs/models-and-pricing).
 - **Plan and Fast.** On the Plus plan, Cursor models are fixed (Fast off, medium effort). On legacy Pro / Pro+ / Ultra, Fast is the default speed for Grok. On legacy request-based plans without Max Mode, Cursor docs say subagents may run Composer regardless of the configured `model`.
 - **Isolated checkouts.** Two writing subagents on the same checkout overwrite each other; run them one at a time, or ask for isolation (worktree) explicitly.
