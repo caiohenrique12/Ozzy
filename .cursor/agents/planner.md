@@ -26,7 +26,11 @@ and optionally a `## Rules loaded` block.
    first, read only the files you will cite, and do not deliberate between
    searches. Find the code that already owns this behavior (model, service, controller,
    job, and the tests beside them). Reuse existing flows; name real paths,
-   classes, routes and test files — no placeholders.
+   classes, routes and test files — no placeholders. When the change adds UI
+   (screens, modals, forms, buttons, partials, components, controllers), search
+   existing shared UI components first and plan to reuse or minimally extend
+   them; plan a new component only when none fits and say why (see
+   `.cursor/skills/_reference/ui-component-reuse.md`).
 3. If exploring surfaces a question whose **answer would change scope** and it
    was not already answered, **stop**. Return only:
 

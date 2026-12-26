@@ -208,6 +208,7 @@ the user asks — list anything still open.
 - [ ] **Spec-to-diff:** each `AC-*` satisfied; no out-of-scope leakage; G1 diff coverage; no tautology / error swallowing
 - [ ] **G8 risk tier** set; undocumented new deps → High + P1
 - [ ] Surgical scope, KISS/YAGNI, no premature abstraction
+- [ ] **UI reuse:** new UI markup/components/controllers reuse or extend existing shared ones; a reinvented component beside an existing equivalent is P1 unless justified ([ui-component-reuse.md](../_reference/ui-component-reuse.md))
 - [ ] Layer SRP; persistence hooks / callbacks normalization-only; side effects in services/jobs
 - [ ] Anti-patterns avoided; matching `.cursor/rules/` applied per path
 - [ ] Tests co-located in the profile's framework; auth/admin covered when relevant

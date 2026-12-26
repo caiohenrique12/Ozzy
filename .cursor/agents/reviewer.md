@@ -29,6 +29,11 @@ findings (re-review).
    scope) → layer boundaries (side effects in services, not persistence hooks) →
    anti-patterns → layer conventions → security/performance (N+1, indexes,
    authorization).
+   **UI reuse:** when the diff adds UI markup, components, partials, controllers
+   or styles, search the repo for an existing shared equivalent. A reinvented
+   modal, button, badge, input, controller, or similar beside an existing one
+   that covers the need is **P1**, unless the change records why none fits (see
+   `.cursor/skills/_reference/ui-component-reuse.md`).
 5. **Spec-to-diff (anti-spec-drift)** when a plan is given:
    - Walk each **`AC-1` … `AC-N`**: the diff must satisfy the When/Then and be
      covered by **behavior** tests (integration/request/system or E2E) — not only
