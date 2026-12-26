@@ -1,11 +1,12 @@
 ---
 name: browser-qa
 description: >-
-  Browser QA walker for web apps, independent of language and framework. Given a base URL, journeys and a
-  clean-state description, walks each journey through the UI with the browser
+  Use proactively whenever verifying web UI flows in a live browser (browser-
+  verify-changes, end2end-tests, implement Phase 2). Browser QA walker for web
+  apps, independent of language and framework. Given a base URL, journeys and
+  a clean-state description, walks each journey through the UI with the browser
   MCP (clicks and forms, no pasted deep links) and returns a PASS/FAIL/BLOCKED
-  report with evidence. Use for browser-verify-changes, end2end-tests and
-  implement UI verification. Does not edit code.
+  report with evidence. Does not edit code.
 model: composer-2.5[fast=false]
 ---
 

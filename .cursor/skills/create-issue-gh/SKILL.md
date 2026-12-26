@@ -6,9 +6,9 @@ description: >-
   slices with selective test-first, AC-1..N When/Then criteria, assumptions,
   tests, risks, out of scope. Asks clarifying questions first when answers
   would change scope.
-  Use when the user asks to create a GitHub issue, open an issue, file a
-  ticket, or write an issue as a plan.
-disable-model-invocation: true
+  Triggers (PT/EN): abre issue, cria issue, file a ticket, create GitHub issue,
+  plan as an issue. WHEN NOT: exploratory questions or brainstorming — do not
+  file an issue unless the user asked to create one.
 metadata:
   argument-hint: "<what to build> [plan-with=<alias>]"
 ---

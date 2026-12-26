@@ -5,10 +5,10 @@ description: >-
   and summarize the result. Discovers branch diff scope, resets to a clean
   starting state, walks full user journeys via Cursor IDE browser MCP by
   clicking through the UI (not pasting deep links), and reports pass/fail with
-  evidence. Use when the user invokes /end2end-tests, asks for end-to-end
-  browser QA, manual E2E of the branch, or from-scratch feature verification
-  after UI/auth/onboarding changes.
-disable-model-invocation: true
+  evidence. Triggers (PT/EN): end2end, E2E do zero, jornada completa, full
+  browser QA from scratch after UI/auth/onboarding changes. WHEN NOT:
+  exploratory questions or brainstorming; for quick post-edit smoke use
+  browser-verify-changes instead.
 metadata:
   argument-hint: "[model=<alias>]"
 ---
