@@ -24,7 +24,7 @@ With `.cursor/rules/ozzy-router.mdc` (`alwaysApply: true`, installed by `make sy
 | `implement` | Issue → PR: Spec gate → rules → branch → AC-guided implement (selective test-first) → review + UI in parallel → fix cycles + CI repair → PR → conditional `/learn`. | Automatic (e.g. *implement #42*, *ship issue*) or `/implement #42` (flags below) |
 | `learn` | Records one non-obvious, **repo-local** lesson after real rework (CI/E2E or review fix). Prefers tests/hooks over prose. Skipped when everything passed first try. | `/learn` only (also called by `implement` when rework occurred) |
 | `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
-| `create-pr` | Commits shippable work; G3 size, G7 security/SCA/secrets, G8 risk tier in body; green local CI; pushes and opens PR with `gh`. | Automatic (e.g. *open PR*, *create PR*) or `/create-pr` |
+| `create-pr` | Commits shippable work only after the full test suite exits 0; G3 size, G7 security/SCA/secrets, G8 risk tier in body; green local CI; pushes and opens PR with `gh`. | Automatic (e.g. *open PR*, *create PR*) or `/create-pr` |
 | `workspace-bootstrap` | Documents optional `AGENTS.md` keys for security, diff coverage, eval, and mutation gates. | `/workspace-bootstrap` when onboarding a repo |
 | `code-review` | Orchestrates review → fix → re-review → last-round fix via subagents. Pass `read-only` for findings only, with no file edits. | Automatic or `/code-review` |
 | `browser-verify-changes` | UI smoke of the diff in the browser MCP, against the workspace dev stack. For from-scratch journeys with a database reset, use `end2end-tests`. | Automatic or `/browser-verify-changes` |
@@ -192,14 +192,14 @@ One definition of "done" for every skill that writes code or opens a PR. Command
 
 | Gate | Rule |
 |------|------|
-| **G1 — Tests** | Suite green; **diff coverage** on changed lines; no tautological tests or error swallowing; each `AC-*` verified; selective test-first for bugs/critical logic. |
+| **G1 — Tests** | Full suite exits 0 **before every `git commit`** (not only before push/PR); suite green; **diff coverage** on changed lines; no tautological tests or error swallowing; each `AC-*` verified; selective test-first for bugs/critical logic. |
 | **G2 — Lint** | Lint + complexity/duplication checks (check-only in review). |
 | **G3 — Size** | **≤ 30 files** and **≤ ~700 changed lines** (lockfiles/generated excluded when obvious). Over either → split before CI. |
 | **G7 — Security** | Free local SCA/secrets scanners from profile or PATH (`brakeman`, `bundler-audit`, `pip-audit`, `npm audit`, `gitleaks`, …). New deps must be in Spec or justified in PR. |
 | **G8 — Risk tier** | **Low** vs **High** in PR body; High = mandatory human review (migrations, auth, money, webhooks, new deps, …). |
 | **G9–G10** | Opt-in **eval** (LLM) and **diff-scoped mutation** (`mutineer` / `mutmut`) when configured in `AGENTS.md`. |
 | **G4 — Local CI** | The profile's CI command (`bin/ci`, `bin/ci-check`, `make ci`, `make run_ci`…) exits 0 on the current `HEAD` before any push or `gh pr create`. On failure during `/implement`, repair autonomously (specific failing check → fix → full CI) up to **3** attempts. |
-| **G5 — Git** | No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`). |
+| **G5 — Git** | Full test suite exits 0 before every commit. No commits on the default branch. No `--force` / `--force-with-lease`, `reset --hard`, `--no-verify`, or amending an already-pushed commit unless you asked for that exact action. No secrets in the commit. No hand edits of the generated schema file (e.g. `db/schema.rb`, `db/structure.sql`). |
 | **G6 — retired** | Formerly *Verified HEAD*: a marker from `ozzy-verify.sh run` before `git push` / `gh pr create`. Removed; the gate before a push is G4 (green local CI). |
 
 Evidence blocks include security/SCA, new dependencies, PR risk tier, and opt-in eval/mutation status — see `quality-gates.md`.

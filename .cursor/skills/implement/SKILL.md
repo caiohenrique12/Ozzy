@@ -312,5 +312,5 @@ first try, **skip** `/learn` (zero extra tokens).
 - [ ] Phase 1: Evidence (G1 diff coverage, G2, G7 security, new-deps, risk tier, opt-in eval/mutation, ≤30 files / ≤700 lines, AC traceability); CI repair ≤ 3 attempts if needed
 - [ ] Phase 2: reviewer ∥ browser-qa launched together (or skip reason stated)
 - [ ] Phase 2b: ≤ 2 fix cycles; each edit followed by focused post-fix verification
-- [ ] Phase 3: pr.md followed; CI green before push; PR linked to issue; active-run cleared
+- [ ] Phase 3: pr.md followed; full test suite green before every commit; CI green before push; PR linked to issue; active-run cleared
 - [ ] Learn: ran only when rework occurred

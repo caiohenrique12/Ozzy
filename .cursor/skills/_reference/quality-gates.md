@@ -6,6 +6,10 @@ Commands come from the **Workspace profile** ([workspace.md](workspace.md)).
 ## G1 — Tests green
 
 - Full suite command from the profile (e.g. `make tests`) exits **0**.
+- **Pre-commit (every commit):** Before **every** `git commit`, run the full test suite from the Workspace profile (e.g. `make tests`) and confirm it exits `0` —
+  not only before push/PR. Never create a commit while tests are red or were
+  skipped to get green. If the tree changes after a green run, run the full
+  suite again before committing.
 - Every test passed; no new `skip`, no weakened assertions.
 - **Global coverage:** if the project sets a threshold (AGENTS.md / config), the
   run meets it. Never lower thresholds or add coverage skips for new code.
@@ -82,6 +86,8 @@ git diff <base>...HEAD --numstat | awk '!/lock|snapshot|schema\.rb/ {s+=$1+$2} E
 
 ## G5 — Git safety
 
+- **Full suite green before every commit:** Before **every** `git commit`, run the full test suite from the Workspace profile (e.g. `make tests`) and confirm it exits `0`
+  (G1). A red suite → auto-fix loop, then commit only once it exits `0`.
 - Never commit on the default branch. Never `--force` / `--force-with-lease`,
   `reset --hard`, `--no-verify`, or amend pushed commits unless the user asked
   for that exact action.
@@ -200,7 +206,8 @@ Each **fix round**:
    `implementer` when the skill delegates). Keep the change surgical (respect
    **Anti-cheat** above).
 3. **Commit** the fix when the step is commit-gated (the tree was already
-   committed, or the gate runs on a committed `HEAD`).
+   committed, or the gate runs on a committed `HEAD`) — only after the **full
+   test suite** exits `0` (G1 pre-commit). Never commit a fix while tests are red.
 4. **Re-run** the same gate. Exit 0 → continue the workflow; once green, push
    and open the PR when that is the next step. Still red → next round.
 

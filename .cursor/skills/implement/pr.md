@@ -8,7 +8,7 @@ adds the gates below on top. Gate definitions:
 ```
 PR Progress:
 - [ ] 1. Gather git/PR context (create-pr Step 1)
-- [ ] 2. Commit uncommitted shippable work — never secrets (create-pr Step 2)
+- [ ] 2. Full test suite exits `0` (G1 pre-commit), then commit uncommitted shippable work — never secrets (create-pr Step 2)
 - [ ] 3. Review size ≤ 30 files and ≤ 700 lines (G3) — over either: stop, split
 - [ ] 3b. Security/SCA/secrets (G7) + new-dependency justification
 - [ ] 4. Local CI: `make run_ci` when defined (G4); opt-in eval/mutation (G9–G10); if red, [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) via implementer until green or a stop condition (≤ 3 repair attempts in harness-loop)

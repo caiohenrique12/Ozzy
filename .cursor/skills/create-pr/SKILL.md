@@ -19,14 +19,15 @@ Gates G1–G8 (and opt-in G9–G10) are in [quality-gates.md](../_reference/qual
 Gate every PR on a green local CI run. Do not push or open a PR if CI fails.
 If CI is red, fix it with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
 until it is green or a stop condition is hit.
-If the working tree has uncommitted shippable changes, commit them first.
+If the working tree has uncommitted shippable changes, run the full test suite
+and commit them only once it exits `0` (Step 2).
 
 Copy and track:
 
 ```
 PR Progress:
 - [ ] 1. Gather git/PR context
-- [ ] 2. Commit uncommitted work (if any)
+- [ ] 2. Full test suite exits `0`, then commit uncommitted work (if any)
 - [ ] 2b. Review size ≤ 30 files and ≤ 700 lines (G3)
 - [ ] 2c. Security/SCA/secrets (G7) + new-deps check
 - [ ] 3. Run local CI (`make run_ci` when the Makefile defines `run_ci`); if red, [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates) until green or a stop condition
@@ -67,7 +68,8 @@ If a PR already exists for this branch, do not create a duplicate — report the
 ## Step 2 — Commit uncommitted work (if any)
 
 If `git status` shows modified, staged, or untracked files that belong to the
-feature (not secrets), **commit them before CI**. Asking to create a PR
+feature (not secrets), **commit them before CI**, and only after the **full
+test suite** exits `0`. Asking to create a PR
 implies the current working tree should be shipped.
 
 **Do commit when** there is unstaged/staged/untracked shippable work (even if
@@ -79,6 +81,11 @@ leave changes uncommitted.
 
 **Commit protocol:**
 
+0. **Pre-commit gate (G1/G5):** run the full test suite from the Workspace
+   profile (e.g. `make tests`) on the tree you are about to commit and confirm
+   exit `0`. Red → [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates),
+   then re-run the full suite. Never commit while tests are red or were skipped
+   to get green.
 1. Parallel: `git status`, `git diff` (staged + unstaged), `git log --oneline -10`
 2. Draft a concise 1–2 sentence message focused on why (match repo style), yourself
    — no subagent for commit text
@@ -125,7 +132,7 @@ Optional: if profile defines **eval** / **mutation** and the diff triggers them
 
 ## Step 3 — Run local CI
 
-Skip when this `HEAD` already has a green CI run **this session** (same tree). Re-run after new commits or failures.
+Skip when this `HEAD` already has a green CI run **this session** (same tree). Re-run after new commits or failures. The green full suite run before the Step 2 commit does not replace this step: local CI also covers lint and the other CI jobs.
 
 **Required command when `make run_ci` exists** (check the `Makefile` or `make help`):
 
@@ -149,7 +156,8 @@ If the Makefile has **no** `run_ci` target, use the **CI** line from the workspa
 3. Long runs: allow enough time for the dev stack + full tests; use permissions if the sandbox blocks the stack.
 4. Before CI, clear stale test DB locks when the project documents them (e.g. orphan `rspec`, `pg_terminate_backend` on `app_test`).
 5. **If anything failed:** do not stop to summarize. Diagnose the root cause,
-   fix it, commit the fix (Step 2 commit protocol; never secrets), and re-run CI,
+   fix it, commit the fix (Step 2 commit protocol: full test suite exits `0`
+   first; never secrets), and re-run CI,
    following the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates):
    repeat until CI exits 0, then go to Step 4. Stop and report only on a loop stop
    condition: the same error 3 consecutive times with no progress, 5 fix rounds
@@ -233,7 +241,7 @@ Reply with:
 
 ## Rules
 
-- **Commit first:** uncommitted shippable work is committed in Step 2 before CI
+- **Commit first, green first:** uncommitted shippable work is committed in Step 2 before CI, only after the full test suite exits `0`
 - **Existing branch:** never create a new branch when the current one, or another branch that already has this work, can be the PR head
 - **CI is the gate:** no green local CI → no push, no PR. Do not re-run a CI that already passed for this `HEAD`. Red CI → auto-fix loop until green or a stop condition
 - Use `gh` for PRs/issues; git for branch/commit inspection
