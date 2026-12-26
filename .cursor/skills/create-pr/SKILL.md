@@ -184,6 +184,9 @@ Use `gh`. Never update git config. Never use `git`/`gh` `-i` flags.
 ## New dependencies
 <none | name each + justification if not in the issue>
 
+## UI reuse
+<only when the PR adds UI: reused/extended <path>, or new <path> — why no existing component fits>
+
 ## Test plan
 - [ ] <concrete verification steps>
 - [ ] Security/SCA/secrets (G7) green

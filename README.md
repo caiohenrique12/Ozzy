@@ -218,6 +218,7 @@ ozzy/
         workspace.md
         quality-gates.md
         rules-manifest.md
+        ui-component-reuse.md
         models.md
         subagents.md
         model-routing.md

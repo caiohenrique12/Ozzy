@@ -108,6 +108,7 @@ The subagent does not see this chat. Its prompt must include:
   scope, the subagent must return only a `## Questions` block (no plan). Stop,
   ask the user, and relaunch the planner with the answers. Do not file yet
 - Reuse the existing flow (services, jobs, UI updates). Name real paths, classes/modules, and tests
+- UI work: search existing shared UI components, partials, helpers, tokens and controllers; plan to reuse or minimally extend them, and name them in **Files to touch**. A new component needs a one-line reason (see [ui-component-reuse.md](../_reference/ui-component-reuse.md))
 - Look at the model, service, controller, and job that already own this behavior, and the tests beside those layers
 - **Implementation slices** ordered by behavior / acceptance criteria; surgical
   scope. Mark `test-first` only for bug-fix or critical-business-logic slices

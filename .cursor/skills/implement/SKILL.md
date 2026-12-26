@@ -201,6 +201,9 @@ not see this chat — its prompt must contain:
     specs + `browser-qa` when E2E applies.
   - Prefer integration/request specs and E2E over mock-heavy unit tests.
 - Surgical scope; ≤ 30 files versus base or stop and report
+- **UI reuse:** search existing shared UI components, partials, helpers,
+  tokens and controllers before creating any new one; reuse or minimally
+  extend; justify any new component ([ui-component-reuse.md](../_reference/ui-component-reuse.md))
 - Before finishing: **Spec → Code → Test traceability** — every `AC-*` has
   implementation + verification; nothing from Out of scope leaked in
 - Project conventions from the project's rules and `AGENTS.md` (base classes,
@@ -236,7 +239,7 @@ they can share the checkout). Omit Task `model` unless the matching flag was set
 
 | Subagent | When | Prompt includes |
 |----------|------|-----------------|
-| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (AC-1..N, Out of scope), Rules loaded; **Spec-to-diff** anti-drift |
+| `reviewer` (`review-with`) | unless `no-review` | profile, base branch, Issue summary (AC-1..N, Out of scope), Rules loaded; **Spec-to-diff** anti-drift; **UI reuse** check when the diff adds UI |
 | `browser-qa` (`e2e-with`) | views / UI components / interactive or multi-step flows changed, or plan says **E2E needed: yes** | dev URL, journeys from acceptance criteria, clean state, credentials |
 
 Before `browser-qa`: make sure the stack is up (profile start command, e.g. `make up` —

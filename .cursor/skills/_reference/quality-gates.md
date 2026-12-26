@@ -165,6 +165,7 @@ Do not accept "tests pass" without evidence. Subagents end with:
 - Lint: <command> → exit <code>
 - Security/SCA/secrets: <commands run> → exit <codes>; findings <none | summary>
 - New dependencies: <none | list + plan/PR justification>
+- UI reuse: <n/a (no UI) | reused <path> | extended <path> | new <path> — why no existing component fits>
 - PR Risk Tier: Low | High — <one-line reason>
 - Eval: pass | fail | skipped — not configured
 - Mutation: pass | fail (N survivors) | skipped — not configured

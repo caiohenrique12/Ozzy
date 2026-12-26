@@ -104,6 +104,9 @@ adds no model call of its own (model routing: no subagent for a few tool calls).
   fixing with the [auto-fix loop](../_reference/quality-gates.md#auto-fix-loop-red-gates)
   until green or a loop stop condition is hit.
 - Mutating migrations or the generated schema: `schema-via-migrations`.
+- UI touched: search existing shared UI components before adding a new one;
+  reuse or minimally extend, and justify any new component
+  ([ui-component-reuse.md](../_reference/ui-component-reuse.md)).
 
 ## Phase 4 — Review
 

@@ -22,4 +22,6 @@ Match the latest user message to intent and **read + follow** the skill file (sl
 
 **Green gate:** Do not stop while tests, lint, or CI are red; follow the bounded auto-fix loop in `.cursor/skills/_reference/quality-gates.md` until green or a hard stop.
 
+**UI reuse:** Before creating any new HTML/UI component or markup pattern (modal, dialog, drawer, button, badge, input, form, table, card, alert, dropdown, partial, UI component, Stimulus/JS controller, CSS/design-token utility), search the repo's existing shared components and reuse or minimally extend them. Build new only when none fits, and say why (see `.cursor/skills/_reference/ui-component-reuse.md`).
+
 **Side effects:** Open issues, push branches, or create PRs only when the user **explicitly** asked for that outcome — not for exploratory questions or brainstorming.
