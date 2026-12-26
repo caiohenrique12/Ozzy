@@ -103,7 +103,7 @@ evidence). Never `max`.
 
 | Phase | Trigger | Action | Then |
 |-------|---------|--------|------|
-| Implement, fix round | Evidence still red or incomplete after the one allowed resume | Relaunch once at the escalation target, passing the failing output | Still red → continue at that effort with the [auto-fix loop](quality-gates.md#auto-fix-loop-red-gates) until green or a loop stop condition |
+| Implement, fix round | Evidence still red or incomplete after the one allowed resume | Relaunch once at the escalation target, passing the failing output | Still red → **autonomous local CI / test repair** (≤ 3 attempts; steps per [auto-fix loop](quality-gates.md#auto-fix-loop-red-gates)) |
 | Review | Verdict `Confidence: low`, or the diff touches an `L` area | Rerun once at the escalation target | Do not rerun twice |
 | Investigation note | The note cannot explain the log evidence | Rerun once at the escalation target | Report what is unproven |
 | Search (`scout`) | `Coverage: partial` for a file the plan needs | The planner reads that file itself | — |
