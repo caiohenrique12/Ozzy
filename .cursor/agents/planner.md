@@ -19,7 +19,8 @@ and optionally a `## Rules loaded` block.
 
 1. Read `AGENTS.md` and the rules index in `.cursor/rules/` (if present), then the rules for
    the layers you will touch (see `.cursor/skills/_reference/rules-manifest.md`
-   if present).
+   if present). Reuse rule contents already in your own context and read only
+   the needed rule files that are not loaded yet.
 2. If you were given a `## Scout map`, start from it: open and verify the files
    you rely on, and search yourself only where `Coverage` is `partial`.
    Otherwise search with a budget: targeted greps for names, routes and tests

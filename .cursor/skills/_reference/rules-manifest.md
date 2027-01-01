@@ -1,7 +1,9 @@
 # Rules manifest (shared)
 
 Used by `implement` (Phase 0), `code-review` and the `planner` / `reviewer`
-subagents. Build the manifest, then **read each file in full**.
+subagents. Build the manifest, then **read each needed file in full**.
+Reuse file contents already in your own context unless the file changed. Fresh
+subagents have their own context and must load the rules they need.
 Skip files that do not exist in this workspace. The rules index in
 `.cursor/rules/` (if present, e.g. an `overview.mdc`) is the authoritative
 list of this project's rule files. Rule file names below are common examples —
