@@ -20,7 +20,11 @@ Inputs: Workspace profile, Issue summary (plan / Spec) or review findings,
 Before editing:
 - Confirm `git rev-parse --abbrev-ref HEAD` equals the working branch and is not
   the default branch. If not, stop and report.
-- Re-read every rule file in `## Rules loaded`.
+- Follow the rules in `## Rules loaded`, reusing rule contents already in your
+  own context. When the current slice needs a listed rule that you have not
+  loaded, read that file before applying it. Re-read only if the file changed or
+  its contents are no longer in context; the list of rule names alone does not
+  count as loaded content.
 - **UI reuse:** before creating any new HTML/UI component or markup pattern
   (modal, dialog, drawer, button, badge, input, form, table, card, alert,
   dropdown, partial, UI component, Stimulus/JS controller, CSS/design-token

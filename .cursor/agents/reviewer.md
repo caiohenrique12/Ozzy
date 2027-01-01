@@ -22,6 +22,8 @@ findings (re-review).
    full when a hunk is not enough.
 2. Load the rules in `## Rules loaded` (or build them from
    `.cursor/skills/_reference/rules-manifest.md` using the changed paths).
+   Reuse rule contents already in your own context unless the file changed,
+   and check the diff against every applicable rule.
 3. Static checks (lint, **G7** security/SCA/secrets when in profile), **check-only**.
    Flag error swallowing, tautological tests, and uncovered changed lines (G1).
    If a check cannot run, note it and continue code-only.

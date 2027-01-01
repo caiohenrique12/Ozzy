@@ -38,7 +38,7 @@ Spec-First SDD). Pass the body through unchanged.
 | 2. Verify (parallel, read-only) | `reviewer` ∥ `browser-qa` | Review verdict, E2E report | — |
 | 2b. Fix + post-fix verify | `implementer`, then focused `browser-qa` + `reviewer` | Evidence | still red after **2** fix cycles |
 | 3. Pull request | you, via [pr.md](pr.md) | PR URL | gate in quality-gates fails |
-| Learn (conditional) | you, via `/learn` | lesson file update or skip | — |
+| Learn (conditional) | you, reading [`learn/SKILL.md`](../learn/SKILL.md) | lesson file update or skip | — |
 
 ## Invocation
 
@@ -160,7 +160,7 @@ Reuse the existing six subagents only — do not invent new ones.
    ```
 
 4. **Rules:** follow [rules-manifest.md](../_reference/rules-manifest.md)
-   (predict layers → build manifest → read **every** file in full this session)
+   (predict layers → build manifest → read **every** relevant file in full, reusing contents already in your own context)
    and produce the `## Rules loaded` block.
 
 **Gate** — do not branch or delegate until: issue fetched · plan sections
@@ -302,8 +302,11 @@ reviewer verdict, browser-qa overall, and any Known follow-ups.
 
 After Phase 3 (or after Phase 2b when `no-pr`), if **rework occurred** this
 run (any local CI/E2E failure that you fixed, or any Phase 2b review fix),
-run the [`learn`](../learn/SKILL.md) skill once. If everything passed on the
-first try, **skip** `/learn` (zero extra tokens).
+read the file [`../learn/SKILL.md`](../learn/SKILL.md) directly, relative to this
+`implement/SKILL.md` (project or personal install), and follow its instructions
+once yourself. Do **not** invoke it through the Skill tool or delegate it to a
+subagent: `learn` sets `disable-model-invocation: true`. If everything passed
+on the first try, **skip** this step (zero extra tokens).
 
 ## Checklist
 

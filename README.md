@@ -16,13 +16,13 @@ App-specific values (URLs, test credentials, reset recipes) belong in that proje
 
 ## Skills
 
-With `.cursor/rules/ozzy-router.mdc` (`alwaysApply: true`, installed by `make sync` / `make upgrade`), the agent routes by **intent** from natural-language requests — slash commands are optional. Skills with `disable-model-invocation: true` still run **only** when you type the `/` command (`learn`, `workspace-bootstrap`).
+With `.cursor/rules/ozzy-router.mdc` (`alwaysApply: true`, installed by `make sync` / `make upgrade`), the agent routes by **intent** from natural-language requests — slash commands are optional. Skills with `disable-model-invocation: true` cannot be auto-invoked through the Skill tool (`learn`, `workspace-bootstrap`); you can type their `/` command. After rework, `/implement` reads and follows `learn/SKILL.md` directly without invoking the Skill tool.
 
 | Skill | What it does | How to invoke |
 |-------|--------------|---------------|
 | `create-issue-gh` | Opens a GitHub issue with `gh`. The body **is the Spec** (lightweight Spec-First SDD): Approach, diagrams, AC-ordered implementation slices (selective test-first), `AC-1`… When/Then criteria, Assumptions, tests, risks, out of scope — input contract for `implement`. | Automatic (e.g. *create issue*, *file a ticket*) or `/create-issue-gh` |
 | `implement` | Issue → PR: Spec gate → rules → branch → AC-guided implement (selective test-first) → review + UI in parallel → fix cycles + CI repair → PR → conditional `/learn`. | Automatic (e.g. *implement #42*, *ship issue*) or `/implement #42` (flags below) |
-| `learn` | Records one non-obvious, **repo-local** lesson after real rework (CI/E2E or review fix). Prefers tests/hooks over prose. Skipped when everything passed first try. | `/learn` only (also called by `implement` when rework occurred) |
+| `learn` | Records one non-obvious, **repo-local** lesson after real rework (CI/E2E or review fix). Prefers tests/hooks over prose. Skipped when everything passed first try. | `/learn` (or read directly by `implement` when rework occurred) |
 | `fix` | Fixes a defect seen in code, a review or a failing CI run: reproduce and diagnose → decide → red-first fix → unit tests → e2e (or a recorded reason to skip) → push only when `HEAD` is verified. Reuses `planner`, `implementer`, `reviewer`; no new agent. | Automatic or `/fix` (`no-push` flag) |
 | `create-pr` | Commits shippable work only after the full test suite exits 0; G3 size, G7 security/SCA/secrets, G8 risk tier in body; green local CI; pushes and opens PR with `gh`. | Automatic (e.g. *open PR*, *create PR*) or `/create-pr` |
 | `workspace-bootstrap` | Documents optional `AGENTS.md` keys for security, diff coverage, eval, and mutation gates. | `/workspace-bootstrap` when onboarding a repo |
@@ -256,7 +256,7 @@ ozzy/
 ## Maintenance and caveats
 
 - **Source of truth.** Edit only in Ozzy. Model renamed? Update `_reference/models.md` only. Propagate with `make upgrade PROJECT=…` or `make install-personal`.
-- **Intent routing.** After `make upgrade`, `ozzy-router.mdc` routes common phrases to skills; `/implement` and friends still work. `learn` and `workspace-bootstrap` remain slash-only (`disable-model-invocation: true`).
+- **Intent routing.** After `make upgrade`, `ozzy-router.mdc` routes common phrases to skills; `/implement` and friends still work. `learn` and `workspace-bootstrap` keep `disable-model-invocation: true`; `/implement` follows `learn/SKILL.md` directly after rework.
 - **Model identifiers.** The documented form uses brackets (`grok-4.6[effort=medium,fast=false]`). If an id is not recognized, Cursor may fall back to the parent model **with no error**. Confirm in the picker and in [Models & Pricing](https://cursor.com/docs/models-and-pricing).
 - **Plan and Fast.** On the Plus plan, Cursor models are fixed (Fast off, medium effort). On legacy Pro / Pro+ / Ultra, Fast is the default speed for Grok. On legacy request-based plans without Max Mode, Cursor docs say subagents may run Composer regardless of the configured `model`.
 - **Isolated checkouts.** Two writing subagents on the same checkout overwrite each other; run them one at a time, or ask for isolation (worktree) explicitly.

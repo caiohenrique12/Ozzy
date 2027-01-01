@@ -93,7 +93,8 @@ adds no model call of its own (model routing: no subagent for a few tool calls).
 ## Phase 3 — Fix (TDD, surgical)
 
 - Follow [rules-manifest.md](../_reference/rules-manifest.md) for the layers the
-  fix touches; read those rule files before editing.
+  fix touches; before editing, read the needed rule files that are not already
+  in your own context.
 - Red first: the reproduction from Phase 1 becomes a regression test that fails
   for the right reason. Then the smallest production change. No drive-by
   refactors; ≤ 30 files (G3).
